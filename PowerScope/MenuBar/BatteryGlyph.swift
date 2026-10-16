@@ -1,0 +1,99 @@
+import AppKit
+
+/// The menu bar battery: an outline in the menu bar's text color, a fill in the charge color,
+/// and a bolt (charging) or plug (plugged in, not charging) knocked out of the middle.
+/// Not a template image, so the menu bar keeps the color.
+enum BatteryGlyph {
+    enum Overlay: Equatable { case none, bolt, plug }
+
+    static let size = NSSize(width: 27, height: 13)
+
+    static func image(percent: Double?, fill: NSColor, overlay: Overlay, appearance: NSAppearance) -> NSImage {
+        let image = NSImage(size: size)
+        for scale in [1, 2, 3] as [CGFloat] {
+            guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale),
+                                             pixelsHigh: Int(size.height * scale), bitsPerSample: 8, samplesPerPixel: 4,
+                                             hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                             bytesPerRow: 0, bitsPerPixel: 0) else { continue }
+            rep.size = size
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            appearance.performAsCurrentDrawingAppearance {
+                draw(percent: percent, fill: fill, overlay: overlay)
+            }
+            NSGraphicsContext.restoreGraphicsState()
+            image.addRepresentation(rep)
+        }
+        image.isTemplate = false
+        return image
+    }
+
+    private static func draw(percent: Double?, fill: NSColor, overlay: Overlay) {
+        let ink = NSColor.labelColor
+        let body = NSRect(x: 0.5, y: 0.5, width: 23.5, height: 12)
+        let outline = NSBezierPath(roundedRect: body, xRadius: 3.8, yRadius: 3.8)
+        outline.lineWidth = 1
+        ink.withAlphaComponent(0.5).setStroke()
+        outline.stroke()
+
+        ink.withAlphaComponent(0.5).setFill()
+        NSBezierPath(roundedRect: NSRect(x: 24.7, y: 4.25, width: 1.9, height: 4.5), xRadius: 0.9, yRadius: 0.9).fill()
+
+        if let percent {
+            let inner = body.insetBy(dx: 2, dy: 2)
+            let fraction = (percent / 100).clamped(to: 0...1)
+            // Keep a sliver visible near empty, so a nearly flat battery still shows red.
+            let width = max(fraction > 0 ? 2 : 0, inner.width * fraction)
+            fill.setFill()
+            NSBezierPath(roundedRect: NSRect(x: inner.minX, y: inner.minY, width: width, height: inner.height),
+                         xRadius: 1.8, yRadius: 1.8).fill()
+        }
+
+        switch overlay {
+        case .none:
+            break
+        case .bolt:
+            knockout(boltPath(in: NSRect(x: body.midX - 3.6, y: body.minY + 0.9, width: 7.2, height: 10.2)), ink: ink)
+        case .plug:
+            knockout(plugPath(in: NSRect(x: body.midX - 3.4, y: body.minY + 1.3, width: 6.8, height: 9.4)), ink: ink)
+        }
+    }
+
+    /// Cuts a halo out of whatever is under the glyph, then fills the glyph, like the system battery.
+    private static func knockout(_ path: NSBezierPath, ink: NSColor) {
+        guard let ctx = NSGraphicsContext.current else { return }
+        ctx.saveGraphicsState()
+        ctx.compositingOperation = .destinationOut
+        path.lineWidth = 2.2
+        path.lineJoinStyle = .round
+        NSColor.black.setStroke()
+        path.stroke()
+        ctx.restoreGraphicsState()
+        ink.withAlphaComponent(1).setFill()
+        path.fill()
+    }
+
+    private static func boltPath(in r: NSRect) -> NSBezierPath {
+        let points: [(CGFloat, CGFloat)] = [(0.64, 1.0), (0.05, 0.43), (0.45, 0.43), (0.34, 0.0), (0.95, 0.59), (0.55, 0.59)]
+        let path = NSBezierPath()
+        for (i, p) in points.enumerated() {
+            let pt = NSPoint(x: r.minX + p.0 * r.width, y: r.minY + p.1 * r.height)
+            i == 0 ? path.move(to: pt) : path.line(to: pt)
+        }
+        path.close()
+        return path
+    }
+
+    /// A two-prong plug, prongs up, with a short cord.
+    private static func plugPath(in r: NSRect) -> NSBezierPath {
+        let w = r.width, h = r.height
+        let path = NSBezierPath()
+        let head = NSRect(x: r.minX, y: r.minY + h * 0.30, width: w, height: h * 0.38)
+        path.append(NSBezierPath(roundedRect: head, xRadius: w * 0.22, yRadius: w * 0.22))
+        let prong = w * 0.16
+        path.append(NSBezierPath(rect: NSRect(x: r.minX + w * 0.22, y: head.maxY - 0.2, width: prong, height: h * 0.32)))
+        path.append(NSBezierPath(rect: NSRect(x: r.maxX - w * 0.22 - prong, y: head.maxY - 0.2, width: prong, height: h * 0.32)))
+        path.append(NSBezierPath(rect: NSRect(x: r.midX - w * 0.1, y: r.minY, width: w * 0.2, height: head.minY - r.minY + 0.2)))
+        return path
+    }
+}

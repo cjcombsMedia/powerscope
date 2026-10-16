@@ -1,0 +1,136 @@
+# PowerScope
+
+A macOS 14+ menu bar app that shows power flowing into and out of a MacBook. The menu bar battery
+fills green, yellow or red with the charge, with a bolt while charging and a plug when it's plugged
+in but not charging. Click it and a card pours out of the icon, genie style, showing:
+
+- a charge gauge
+- an animated Adapter → Mac → Battery flow (dot speed and line weight follow the watts, and the
+  battery link runs backwards while the battery is supplying power)
+- tiles for incoming, system, battery and charger watts, plus time to full or time left
+- which port is charging and from what
+- battery health, cycles and temperature
+- a five-minute sparkline
+
+No Dock icon, no sandbox, no network calls, no analytics, no third-party code.
+
+## Build and run
+
+Open `PowerScope.xcodeproj` and press Run, or:
+
+```bash
+./build.sh            # Release build into build/PowerScope.app
+./build.sh --install  # also copies it to /Applications and launches it
+```
+
+It's signed to run locally (ad hoc, no team), so it builds on any Mac with Xcode 27 and nothing else
+set up. It doesn't need the Metal Toolchain (see *The genie* below). `project.yml` is the XcodeGen
+spec; run `xcodegen generate` if you add files.
+
+## Using it
+
+- **Click** the battery: open or close the card. **Shift-click**: slow-motion genie.
+- **Escape** or a click anywhere else closes it.
+- **Gear** on the card, or **right-click** the battery: settings. Settings cover the refresh
+  interval (1–10 s), the green and red thresholds, the percentage in the menu bar, Genie or Spring
+  animation, and launch at login (via `SMAppService`; approve in System Settings › Login Items if
+  macOS asks).
+
+Debug builds also accept `--debug-render <dir>`, which writes card snapshots for several power
+states (MagSafe charging, weak USB-C, on battery, charge on hold, an Intel-style reading, settings),
+the menu bar glyphs, and genie and spring frames as PNGs. `--open` pops the card at launch.
+
+## Where every number comes from
+
+All IOKit access is in [`PowerScope/Power/PowerReader.swift`](PowerScope/Power/PowerReader.swift).
+Each value is looked up in several places, in order, and left empty when none has it. The card
+then says **"Not available on this Mac"** instead of showing zero. If a future macOS renames
+something, that file is the only one to change.
+
+### Public API (IOPowerSources, documented in `IOPSKeys.h`)
+
+| Shown as | Key |
+|---|---|
+| Charge % | `Current Capacity` / `Max Capacity` |
+| Charging, plugged in | `Is Charging`, `Is Charged`, `Power Source State` = `AC Power` |
+| Time to full / time left | `Time to Full Charge`, `Time to Empty` (minutes) |
+| Charger rating, current | `IOPSCopyExternalPowerAdapterDetails()` → `Watts`, `Current` |
+| Plug / unplug / state changes | `IOPSNotificationCreateRunLoopSource` (then a 2 s poll for live telemetry) |
+
+### Undocumented (IORegistry, read from this Mac with `ioreg`)
+
+| Shown as | Where | Notes |
+|---|---|---|
+| Incoming W | `AppleSmartBattery → PowerTelemetryData → SystemPowerIn` (mW); else `SystemVoltageIn × SystemCurrentIn` | Apple silicon only |
+| System W | `PowerTelemetryData → SystemLoad` (mW); else incoming − battery | Apple silicon only |
+| Battery W (+ in / − out) | `PowerTelemetryData → BatteryPower` (signed mW); else `Voltage × Amperage` (mV × mA) | Signed values are 64-bit two's complement: `ioreg` prints −3163 mA as 18446744073709548453 |
+| Accessory output (USB-C out) | `PowerOutDetails[] → Watts` (mW, despite the name), `PortIndex` | Apple silicon only |
+| Charger voltage, name | `AdapterVoltage`, `Name` / `Manufacturer` in the adapter dictionary | Returned by the public call, but not in `IOPSKeys.h`. Non-Apple bricks often have no name. |
+| Active port | `IOPortFeaturePowerSource` with a `WinningPowerSourceOption`: `ParentPortTypeDescription` (`USB-C`, `MagSafe 3`), `ParentPortNumber`, plus that option's `Voltage (mV)`, `Max Current (mA)`, `Max Power (mW)` | Fallback: `BestAdapterIndex` into `PortControllerInfo` (index only) |
+| Cycles | `CycleCount`, rated `DesignCycleCount9C` | |
+| Health | full-charge mAh ÷ design mAh: `AppleRawMaxCapacity` or `BatteryData → FullChargeCapacity`, over `DesignCapacity` | On Apple silicon `MaxCapacity` is a percentage (100), so it can't be used for health. Shown capped at 100%. |
+| Temperature | `Temperature` (0.01 °C), then `VirtualTemperature` | |
+| Charge on hold | `ChargerData → NotChargingReason` ≠ 0 | |
+
+**macOS 27 moved things.** On this Mac (MacBook Air 15" M3, macOS 27.0.1), `Temperature`,
+`DesignCapacity`, `AppleRawMaxCapacity` and `NominalChargeCapacity` are no longer top-level keys on
+`AppleSmartBattery`. They're under the child `AppleSmartBatteryPack → BatteryData`, so the reader
+checks the top level, then `BatteryData`, then the pack.
+
+**Finding the charging port.** `ConnectionActive` is true for any connected device, data included,
+and `IOPortFeaturePowerIn`'s `Active` flag read *No* on the port that was actually charging. The
+reliable signal is the `IOPortFeaturePowerSource` child of a port's *Power In* feature that has a
+`WinningPowerSourceOption`; `ioreg` also marks it `[*]`. macOS gives the port's type and number
+(`Port-USB-C@1`) but not where on the case it is. So for USB-C the card shows the number and says
+so. MagSafe needs no caveat, because there's only one MagSafe port.
+
+**"Draining on Adapter."** When the adapter supplies less than the Mac uses (a 5 V phone brick, or
+a heavy load on a small charger), macOS can still report `IsCharging = Yes` while the battery loses
+watts. PowerScope goes by the measured battery watts, so it shows the battery assisting, with the
+plug glyph rather than the bolt.
+
+### Intel Macs
+
+Expected behavior from the keys Intel Macs publish. **Not tested on an Intel Mac.**
+
+| Data | Intel |
+|---|---|
+| Charge %, charging, time estimates, charger watts | Available (public API) |
+| Battery W | Available (`Voltage × Amperage`) |
+| Health, cycles, temperature | Available (`MaxCapacity` is mAh on Intel, top-level `Temperature` and `DesignCapacity`) |
+| Incoming W, system W while plugged in | **Not available**: there's no `PowerTelemetryData`. On battery, system W = battery discharge. |
+| Which port is charging | **Not available**: no `IOPortFeaturePowerSource` entries |
+| Accessory output, rated cycle count | **Not available** |
+
+## The genie
+
+The brief asked for a Metal `.distortionEffect` shader. Xcode 27 ships without the Metal compiler,
+which is a separate download (`xcodebuild -downloadComponent metalToolchain`). Compiling the shader
+at runtime crashed inside Metal. So, as in NetPulse, the genie uses no shader. The card is rendered
+to an image, cut into ~1.5 pt strips, and each strip follows precomputed Core Animation keyframes:
+the sides bend into a funnel toward the icon while the content slides through it. It runs in the
+render server with no per-frame app work. The **Spring** setting is the fallback: a scale from 10%
+anchored at the icon, with a fade.
+
+The live card uses real behind-window vibrancy (`NSVisualEffectView`). Vibrancy can't be captured
+in a snapshot, so the genie frames use an opaque rendering of the same card, swapped for the live
+one when it lands.
+
+## Layout
+
+```
+PowerScope/
+  App/App.swift                     entry point, status item wiring, right-click menu
+  Power/PowerReader.swift           all IOKit and IORegistry reads, with fallbacks
+  Power/PowerSnapshot.swift         the reading model, derived state, health, °F
+  Power/PowerMonitor.swift          IOPS notification + poll, smoothing, 5-minute history
+  MenuBar/BatteryGlyph.swift        the non-template menu bar battery
+  MenuBar/StatusItemController.swift
+  Panel/PanelController.swift       panel placement, Escape / click-outside, vibrancy
+  Panel/Genie.swift                 genie and spring animations (from NetPulse)
+  Views/…                           card, gauge, flow, tiles, sparkline, settings
+  Support/Settings.swift            settings + ChargeColors (the threshold config)
+  Debug/DebugRender.swift           --debug-render (Debug builds only)
+docs/                               STORY, STANDARDS, VALUE_RECEIPT
+screenshots/
+```

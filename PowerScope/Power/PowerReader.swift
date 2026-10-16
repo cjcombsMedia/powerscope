@@ -1,0 +1,340 @@
+import Foundation
+import IOKit
+import IOKit.ps
+
+/// Every IOKit call PowerScope makes is in this file.
+///
+/// Charge %, charging state, time estimates and the adapter's rating come from the public
+/// IOPowerSources API. Everything else (live watts, temperature, health, which port is charging)
+/// is undocumented IORegistry data that moves between macOS releases: macOS 27 moved Temperature
+/// and DesignCapacity off AppleSmartBattery into AppleSmartBatteryPack. So each value is looked
+/// up through a list of places, in order, and left nil when none of them has it.
+/// When a future macOS renames something, this is the only file to change.
+enum PowerReader {
+
+    // MARK: - Undocumented IORegistry keys
+
+    private enum Registry {
+        static let batteryClass = "AppleSmartBattery"
+        static let packClass = "AppleSmartBatteryPack"          // macOS 27+: per-pack data lives here
+        static let powerSourceClass = "IOPortFeaturePowerSource" // one per power source on a port
+        static let powerInClass = "IOPortFeaturePowerIn"         // one per port that can take power
+
+        // AppleSmartBattery, top level
+        static let batteryInstalled = "BatteryInstalled"
+        static let currentCapacity = "CurrentCapacity"     // % on Apple silicon, mAh on Intel
+        static let maxCapacity = "MaxCapacity"             // 100 on Apple silicon, mAh on Intel
+        static let rawMaxCapacity = "AppleRawMaxCapacity"  // mAh (gone from the top level on macOS 27)
+        static let designCapacity = "DesignCapacity"       // mAh
+        static let cycleCount = "CycleCount"
+        static let designCycleCount = "DesignCycleCount9C"
+        static let temperature = "Temperature"             // 0.01 °C
+        static let virtualTemperature = "VirtualTemperature"
+        static let voltage = "Voltage"                     // mV
+        static let amperage = "Amperage"                   // mA, signed
+        static let instantAmperage = "InstantAmperage"
+        static let isCharging = "IsCharging"
+        static let externalConnected = "ExternalConnected"
+        static let fullyCharged = "FullyCharged"
+        static let avgTimeToFull = "AvgTimeToFull"         // minutes, 65535 = no estimate
+        static let avgTimeToEmpty = "AvgTimeToEmpty"
+        static let adapterDetails = "AdapterDetails"
+        static let chargerData = "ChargerData"
+        static let notChargingReason = "NotChargingReason"
+        static let batteryData = "BatteryData"
+        static let fullChargeCapacity = "FullChargeCapacity"
+        static let bestAdapterIndex = "BestAdapterIndex"
+        static let portControllerInfo = "PortControllerInfo"
+        static let portControllerMaxPower = "PortControllerMaxPower"   // mW
+        static let powerOutDetails = "PowerOutDetails"
+
+        // PowerTelemetryData (Apple silicon only), all mW / mV / mA
+        static let telemetry = "PowerTelemetryData"
+        static let systemPowerIn = "SystemPowerIn"
+        static let systemVoltageIn = "SystemVoltageIn"
+        static let systemCurrentIn = "SystemCurrentIn"
+        static let systemLoad = "SystemLoad"
+        static let batteryPower = "BatteryPower"           // signed, + charging
+
+        // PowerOutDetails entries
+        static let outWatts = "Watts"                      // despite the name, mW
+        static let outPortIndex = "PortIndex"
+        static let outVoltage = "AdapterVoltage"           // mV
+        static let outCurrent = "Current"                  // mA
+
+        // IOPortFeaturePowerSource / IOPortFeaturePowerIn
+        static let winningOption = "WinningPowerSourceOption"
+        static let optionVoltage = "Voltage (mV)"
+        static let optionCurrent = "Max Current (mA)"
+        static let optionPower = "Max Power (mW)"
+        static let sourceName = "PowerSourceName"
+        static let parentPortType = "ParentPortTypeDescription"
+        static let parentBuiltInPortType = "ParentBuiltInPortTypeDescription"
+        static let parentPortNumber = "ParentPortNumber"
+        static let parentBuiltInPortNumber = "ParentBuiltInPortNumber"
+
+        // Adapter details (also returned by the public IOPSCopyExternalPowerAdapterDetails)
+        static let adapterVoltage = "AdapterVoltage"       // mV
+        static let adapterName = "Name"
+        static let adapterManufacturer = "Manufacturer"
+        static let adapterModel = "Model"
+        static let adapterIsWireless = "IsWireless"
+
+        static let noEstimate = 65535
+    }
+
+    // MARK: - Reading
+
+    static func read() -> PowerSnapshot {
+        var s = PowerSnapshot()
+        s.date = Date()
+
+        let ps = internalBatteryDescription()                    // public
+        let battery = services(matching: Registry.batteryClass).first?.properties
+        let batteryData = battery?[Registry.batteryData] as? [String: Any]
+        let pack = services(matching: Registry.packClass).first?.properties[Registry.batteryData] as? [String: Any]
+        let telemetry = battery?[Registry.telemetry] as? [String: Any]
+
+        s.hasBattery = ps != nil || (battery.map { bool($0[Registry.batteryInstalled]) ?? true } ?? false)
+
+        // Charge: public API first.
+        if let cur = double(ps?[kIOPSCurrentCapacityKey]), let max = double(ps?[kIOPSMaxCapacityKey]), max > 0 {
+            s.chargePercent = min(100, cur / max * 100)
+        } else if let cur = double(battery?[Registry.currentCapacity]), let max = double(battery?[Registry.maxCapacity]), max > 0 {
+            s.chargePercent = min(100, cur / max * 100)
+        }
+        if let state = ps?[kIOPSPowerSourceStateKey] as? String {
+            s.externalConnected = state == kIOPSACPowerValue
+        } else {
+            s.externalConnected = bool(battery?[Registry.externalConnected])
+        }
+        if !s.hasBattery, s.externalConnected == nil { s.externalConnected = true }   // desktops
+        s.isCharging = bool(ps?[kIOPSIsChargingKey]) ?? bool(battery?[Registry.isCharging])
+        s.fullyCharged = bool(ps?[kIOPSIsChargedKey]) ?? bool(battery?[Registry.fullyCharged])
+        if let charger = battery?[Registry.chargerData] as? [String: Any], let reason = int(charger[Registry.notChargingReason]) {
+            s.chargeInhibited = reason != 0
+        }
+
+        // Battery voltage and current
+        let mV = double(battery?[Registry.voltage]) ?? double(batteryData?[Registry.voltage]) ?? double(pack?[Registry.voltage])
+        let mA = double(battery?[Registry.amperage]) ?? double(battery?[Registry.instantAmperage]) ?? double(pack?[Registry.amperage])
+        s.batteryVoltage = mV.map { $0 / 1000 }
+        s.batteryCurrent = mA.map { $0 / 1000 }
+
+        // Watts. Prefer the direct telemetry; otherwise V × A.
+        if let mW = double(telemetry?[Registry.batteryPower]) {
+            s.batteryW = mW / 1000
+        } else if let v = s.batteryVoltage, let a = s.batteryCurrent {
+            s.batteryW = v * a
+        }
+        if s.externalConnected == false {
+            s.incomingW = 0
+        } else if let mW = double(telemetry?[Registry.systemPowerIn]) {
+            s.incomingW = mW / 1000
+        } else if let inV = double(telemetry?[Registry.systemVoltageIn]), let inA = double(telemetry?[Registry.systemCurrentIn]) {
+            s.incomingW = inV * inA / 1_000_000
+        }
+        if let mW = double(telemetry?[Registry.systemLoad]), mW > 0 {
+            s.systemLoadW = mW / 1000
+        } else if let inW = s.incomingW, let bW = s.batteryW {
+            s.systemLoadW = max(0, inW - bW)
+        }
+        s.accessoryOutputs = accessoryOutputs(battery?[Registry.powerOutDetails])
+
+        // Adapter and port
+        if s.externalConnected != false {
+            s.adapter = adapterInfo(publicAdapterDetails() ?? battery?[Registry.adapterDetails] as? [String: Any])
+            s.port = activePort() ?? controllerPort(battery)
+        }
+
+        // Time (minutes). IOPS reports 0 or -1 when it has no estimate; fall back to the gauge's averages.
+        s.minutesToFull = positive(int(ps?[kIOPSTimeToFullChargeKey])) ?? estimate(battery?[Registry.avgTimeToFull])
+        s.minutesToEmpty = positive(int(ps?[kIOPSTimeToEmptyKey])) ?? estimate(battery?[Registry.avgTimeToEmpty])
+
+        // Health
+        s.cycleCount = int(battery?[Registry.cycleCount]) ?? int(batteryData?[Registry.cycleCount]) ?? int(pack?[Registry.cycleCount])
+        s.designCycleCount = int(battery?[Registry.designCycleCount]) ?? int(ps?["DesignCycleCount"])
+        s.designCapacity = positive(int(battery?[Registry.designCapacity]) ?? int(batteryData?[Registry.designCapacity])
+                                    ?? int(pack?[Registry.designCapacity]))
+        s.fullChargeCapacity = positive(int(battery?[Registry.rawMaxCapacity]) ?? int(batteryData?[Registry.fullChargeCapacity])
+                                        ?? int(pack?[Registry.rawMaxCapacity]) ?? intelMaxCapacity(battery))
+        let temperatures: [Any?] = [battery?[Registry.temperature], batteryData?[Registry.temperature], pack?[Registry.temperature],
+                                    battery?[Registry.virtualTemperature], pack?[Registry.virtualTemperature]]
+        s.temperatureC = temperatures.lazy.compactMap { double($0).map { $0 / 100 } }.first { $0 > -20 && $0 < 90 }
+
+        return s
+    }
+
+    // MARK: - Change notifications (public)
+
+    /// Calls `handler` on the main run loop whenever a power source is attached, removed or
+    /// changes state. Keep the returned object alive for as long as you want the calls.
+    static func observeChanges(_ handler: @escaping () -> Void) -> AnyObject? {
+        let observer = PowerChangeObserver(handler)
+        let context = Unmanaged.passUnretained(observer).toOpaque()
+        guard let source = IOPSNotificationCreateRunLoopSource({ context in
+            guard let context else { return }
+            Unmanaged<PowerChangeObserver>.fromOpaque(context).takeUnretainedValue().handler()
+        }, context)?.takeRetainedValue() else { return nil }
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        observer.source = source
+        return observer
+    }
+
+    // MARK: - Public IOPowerSources
+
+    private static func internalBatteryDescription() -> [String: Any]? {
+        guard let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let list = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef] else { return nil }
+        for source in list {
+            guard let description = IOPSGetPowerSourceDescription(blob, source)?.takeUnretainedValue() as? [String: Any]
+            else { continue }
+            if description[kIOPSTypeKey] as? String == kIOPSInternalBatteryType { return description }
+        }
+        return nil
+    }
+
+    private static func publicAdapterDetails() -> [String: Any]? {
+        IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any]
+    }
+
+    private static func adapterInfo(_ details: [String: Any]?) -> AdapterInfo? {
+        guard let details, !details.isEmpty else { return nil }
+        var info = AdapterInfo()
+        info.ratedW = positive(double(details[kIOPSPowerAdapterWattsKey]))
+        info.voltage = positive(double(details[Registry.adapterVoltage])).map { $0 / 1000 }
+        info.current = positive(double(details[kIOPSPowerAdapterCurrentKey])).map { $0 / 1000 }
+        info.isWireless = bool(details[Registry.adapterIsWireless])
+        let maker = [string(details[Registry.adapterManufacturer]), string(details[Registry.adapterModel])].compactMap { $0 }
+        info.name = string(details[Registry.adapterName]) ?? (maker.isEmpty ? nil : maker.joined(separator: " "))
+        return info
+    }
+
+    // MARK: - Ports
+
+    /// The power source macOS picked. Each port that offers power gets an IOPortFeaturePowerSource
+    /// child under its "Power In" feature, and the one in use carries a WinningPowerSourceOption.
+    /// (ConnectionActive and Power In's own "Active" flag aren't reliable: they're also true for data
+    /// devices, and false on the charging port.)
+    private static func activePort() -> PowerPort? {
+        let candidates = services(matching: Registry.powerSourceClass).compactMap { entry -> (PowerPort, Double, Bool)? in
+            let p = entry.properties
+            guard let win = p[Registry.winningOption] as? [String: Any] else { return nil }
+            let typeName = string(p[Registry.parentPortType]) ?? string(p[Registry.parentBuiltInPortType]) ?? "Port"
+            let mV = double(win[Registry.optionVoltage])
+            let mA = double(win[Registry.optionCurrent])
+            let mW = double(win[Registry.optionPower]) ?? (mV.flatMap { v in mA.map { v * $0 / 1000 } })
+            let port = PowerPort(kind: kind(of: typeName), typeName: typeName,
+                                 number: int(p[Registry.parentPortNumber]) ?? int(p[Registry.parentBuiltInPortNumber]),
+                                 sourceName: string(p[Registry.sourceName]),
+                                 negotiatedVoltage: mV.map { $0 / 1000 }, negotiatedCurrent: mA.map { $0 / 1000 },
+                                 negotiatedW: mW.map { $0 / 1000 })
+            return (port, mW ?? 0, entry.name.contains("[*]"))   // ioreg marks the elected source with [*]
+        }
+        guard var best = candidates.max(by: { ($0.2 ? 1 : 0, $0.1) < ($1.2 ? 1 : 0, $1.1) })?.0 else { return nil }
+        let sameType = services(matching: Registry.powerInClass).filter {
+            string($0.properties[Registry.parentPortType]) == best.typeName
+        }
+        best.isOnlyPortOfKind = sameType.count == 1
+        return best
+    }
+
+    /// Fallback when there are no power-source entries: the battery says which port controller
+    /// it's charging from, but not which physical port that is.
+    private static func controllerPort(_ battery: [String: Any]?) -> PowerPort? {
+        guard let index = int(battery?[Registry.bestAdapterIndex]),
+              let controllers = battery?[Registry.portControllerInfo] as? [[String: Any]],
+              controllers.indices.contains(index),
+              let mW = positive(double(controllers[index][Registry.portControllerMaxPower])) else { return nil }
+        return PowerPort(kind: .other, typeName: "Port", controllerIndex: index, negotiatedW: mW / 1000)
+    }
+
+    private static func kind(of typeName: String) -> PowerPort.Kind {
+        let name = typeName.lowercased()
+        if name.contains("magsafe") { return .magSafe }
+        if name.contains("usb-c") || name.contains("usbc") || name.contains("thunderbolt") { return .usbC }
+        return .other
+    }
+
+    private static func accessoryOutputs(_ value: Any?) -> [AccessoryOutput] {
+        guard let entries = value as? [[String: Any]] else { return [] }
+        return entries.compactMap { e in
+            let mV = double(e[Registry.outVoltage])
+            let mW = double(e[Registry.outWatts]) ?? (mV.flatMap { v in double(e[Registry.outCurrent]).map { v * $0 / 1000 } })
+            guard let mW, mW >= 250 else { return nil }
+            return AccessoryOutput(portIndex: int(e[Registry.outPortIndex]), watts: mW / 1000, voltage: mV.map { $0 / 1000 })
+        }
+    }
+
+    // MARK: - IORegistry plumbing
+
+    private static func services(matching className: String) -> [(name: String, properties: [String: Any])] {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching(className), &iterator) == KERN_SUCCESS else { return [] }
+        defer { IOObjectRelease(iterator) }
+        var result: [(String, [String: Any])] = []
+        var service = IOIteratorNext(iterator)
+        while service != 0 {
+            var props: Unmanaged<CFMutableDictionary>?
+            if IORegistryEntryCreateCFProperties(service, &props, kCFAllocatorDefault, 0) == KERN_SUCCESS,
+               let dict = props?.takeRetainedValue() as? [String: Any] {
+                var name = [CChar](repeating: 0, count: 128)   // io_name_t
+                IORegistryEntryGetName(service, &name)
+                result.append((String(cString: name), dict))
+            }
+            IOObjectRelease(service)
+            service = IOIteratorNext(iterator)
+        }
+        return result
+    }
+
+    // MARK: - Value helpers
+
+    /// IOKit stores signed values (Amperage, BatteryPower) as 64-bit two's complement; ioreg prints
+    /// them as huge unsigned numbers, but NSNumber reads them back signed.
+    private static func double(_ value: Any?) -> Double? {
+        guard let n = value as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
+        return n.doubleValue.isFinite ? n.doubleValue : nil
+    }
+
+    private static func int(_ value: Any?) -> Int? {
+        guard let n = value as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
+        return n.intValue
+    }
+
+    private static func bool(_ value: Any?) -> Bool? { (value as? NSNumber)?.boolValue }
+
+    private static func string(_ value: Any?) -> String? {
+        guard let s = value as? String else { return nil }
+        let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    private static func positive<T: Comparable & Numeric>(_ value: T?) -> T? {
+        guard let value, value > 0 else { return nil }
+        return value
+    }
+
+    private static func estimate(_ value: Any?) -> Int? {
+        guard let minutes = int(value), minutes > 0, minutes < Registry.noEstimate else { return nil }
+        return minutes
+    }
+
+    /// Intel reports MaxCapacity in mAh; Apple silicon reports it as a percentage (100).
+    private static func intelMaxCapacity(_ battery: [String: Any]?) -> Int? {
+        guard let max = int(battery?[Registry.maxCapacity]), max > 100 else { return nil }
+        return max
+    }
+}
+
+/// Owns the IOPS run loop source. Removing it on deinit stops the callbacks.
+private final class PowerChangeObserver {
+    let handler: () -> Void
+    var source: CFRunLoopSource?
+
+    init(_ handler: @escaping () -> Void) { self.handler = handler }
+
+    deinit {
+        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+    }
+}
