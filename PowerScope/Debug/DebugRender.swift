@@ -12,7 +12,8 @@ enum DebugRender {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 
         let monitor = PowerMonitor(settings: settings)
-        let live = PowerReader.read()
+        var check = LiveBatteryCheck()
+        let live = check.combine(PowerReader.read())
         let scenarios: [(String, PowerSnapshot, NSAppearance.Name, Bool)] = [
             ("live-dark", live, .darkAqua, false),
             ("live-light", live, .aqua, false),
@@ -152,6 +153,7 @@ enum DebugRender {
         s.designCapacity = 7336
         s.fullChargeCapacity = 6022
         s.temperatureC = 31.0
+        s.telemetryDate = Date().addingTimeInterval(-42)   // no live sensors: the pill shows the data's age
         return s
     }
 
@@ -168,6 +170,7 @@ enum DebugRender {
         s.designCapacity = 5760
         s.temperatureC = 29.2
         s.batteryVoltage = 11.0
+        s.isLive = true
         return s
     }
 

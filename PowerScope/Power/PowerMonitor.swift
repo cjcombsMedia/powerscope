@@ -13,12 +13,15 @@ final class PowerMonitor: ObservableObject {
     @Published private(set) var reading = PowerSnapshot.empty
     /// Raw incoming and system watts for the last five minutes, oldest first.
     @Published private(set) var history: [PowerSample] = []
+    /// Goes up by one per reading, so the UI can show each one arrive.
+    @Published private(set) var sampleCount = 0
 
     private let settings: AppSettings
     private var timer: Timer?
     private var followUp: Timer?
     private var changeObserver: AnyObject?
     private var intervalObserver: AnyCancellable?
+    private var liveBattery = LiveBatteryCheck()
 
     init(settings: AppSettings) {
         self.settings = settings
@@ -57,7 +60,9 @@ final class PowerMonitor: ObservableObject {
         self.timer = timer
     }
 
-    private func apply(_ new: PowerSnapshot) {
+    private func apply(_ raw: PowerSnapshot) {
+        let new = liveBattery.combine(raw)
+        sampleCount += 1
         var shown = new
         let old = reading
         // A plug or unplug is a real step. Show it at once instead of easing into it.
@@ -85,4 +90,38 @@ final class PowerMonitor: ObservableObject {
         self.history = history
     }
     #endif
+}
+
+/// Swaps the once-a-minute registry watts for the SMC's once-a-second ones.
+///
+/// Incoming comes straight from the SMC. Its battery power has no documented sign, so it's checked
+/// against the registry: on battery the battery must be discharging, and at each registry refresh
+/// the two readings must agree in sign and roughly in size. Until a check passes, the SMC's sign is
+/// assumed to match the registry's (+ charging); if the sizes disagree, the registry's battery watts
+/// are kept. System is incoming minus battery, the registry's own definition, so the flow adds up.
+struct LiveBatteryCheck {
+    private var sign: Double = 1
+    private var trusted = true
+    private var lastRefresh: Date?
+
+    mutating func combine(_ s: PowerSnapshot) -> PowerSnapshot {
+        guard let live = s.live else { return s }
+        var out = s
+        if let raw = live.battery {
+            if s.externalConnected == false, abs(raw) > 0.5 {
+                sign = raw < 0 ? 1 : -1
+            } else if s.telemetryDate != lastRefresh, let registry = s.batteryW, abs(registry) > 1, abs(raw) > 1 {
+                sign = (registry > 0) == (raw > 0) ? 1 : -1
+                trusted = abs(abs(raw) - abs(registry)) <= max(2, 0.3 * abs(registry))
+            }
+            if trusted { out.batteryW = raw * sign }
+        }
+        lastRefresh = s.telemetryDate
+        out.incomingW = s.externalConnected == false ? 0 : live.incoming
+        if let inW = out.incomingW, let batteryW = out.batteryW {
+            out.systemLoadW = max(0, inW - batteryW)
+        }
+        out.isLive = true
+        return out
+    }
 }

@@ -34,10 +34,10 @@ struct BatteryGauge: View {
             .animation(.spring(duration: 0.9, bounce: 0.15), value: fraction)
             VStack(spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 1) {
-                    Text(percent.map { "\(Int($0.rounded()))" } ?? "—")
+                    RollingText(text: percent.map { "\(Int($0.rounded()))" } ?? "—", distance: 15,
+                                countsDown: state == .onBattery || state == .drainingOnAdapter)
                         .font(.system(size: 34, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                        .contentTransition(.opacity)
                     if percent != nil {
                         Text("%")
                             .font(.system(size: 15, weight: .semibold, design: .rounded))

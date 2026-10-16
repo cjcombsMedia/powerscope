@@ -31,6 +31,8 @@ spec; run `xcodegen generate` if you add files.
 
 - **Click** the battery: open or close the card. **Shift-click**: slow-motion genie.
 - **Escape** or a click anywhere else closes it.
+- **LIVE** in the card's header pulses each time a reading arrives (every 2 s by default). On a Mac
+  without the live power sensors it says how old the data is instead ("Updated 42 s ago").
 - **Gear** on the card, or **right-click** the battery: settings. Settings cover the refresh
   interval (1–10 s), the green and red thresholds, the percentage in the menu bar, Genie or Spring
   animation, and launch at login (via `SMAppService`; approve in System Settings › Login Items if
@@ -57,13 +59,27 @@ something, that file is the only one to change.
 | Charger rating, current | `IOPSCopyExternalPowerAdapterDetails()` → `Watts`, `Current` |
 | Plug / unplug / state changes | `IOPSNotificationCreateRunLoopSource` (then a 2 s poll for live telemetry) |
 
+### Live watts (SMC, undocumented)
+
+macOS refreshes the battery's IORegistry entry **once a minute** (its `UpdateTime` advanced exactly
+every 60 s on this Mac), so watts read from there can sit unchanged for a long time. The SMC's power
+sensors update about once a second, and reading them needs no admin rights. When they're there,
+the watts come from them:
+
+| Shown as | SMC key | Notes |
+|---|---|---|
+| Incoming W | `PDTR` (float, W) | Matched the registry's `SystemPowerIn` exactly at every registry refresh |
+| Battery W | `SBAP` (float, W) | The sign convention isn't documented, so PowerScope checks it: on battery the battery must be discharging, and at each registry refresh `SBAP` must agree with the registry's `BatteryPower` in sign and roughly in size. Otherwise the registry value is used. |
+| System W | incoming − battery | The registry's own definition, so the flow always adds up. (`PSTR`, "system total", ran about 2 W different from the registry's `SystemLoad`, so it isn't used.) |
+
 ### Undocumented (IORegistry, read from this Mac with `ioreg`)
 
 | Shown as | Where | Notes |
 |---|---|---|
-| Incoming W | `AppleSmartBattery → PowerTelemetryData → SystemPowerIn` (mW); else `SystemVoltageIn × SystemCurrentIn` | Apple silicon only |
-| System W | `PowerTelemetryData → SystemLoad` (mW); else incoming − battery | Apple silicon only |
-| Battery W (+ in / − out) | `PowerTelemetryData → BatteryPower` (signed mW); else `Voltage × Amperage` (mV × mA) | Signed values are 64-bit two's complement: `ioreg` prints −3163 mA as 18446744073709548453 |
+| Incoming W (fallback) | `AppleSmartBattery → PowerTelemetryData → SystemPowerIn` (mW); else `SystemVoltageIn × SystemCurrentIn` | Apple silicon only. Refreshes once a minute. |
+| System W (fallback) | `PowerTelemetryData → SystemLoad` (mW); else incoming − battery | Apple silicon only |
+| Battery W (fallback; + in / − out) | `PowerTelemetryData → BatteryPower` (signed mW); else `Voltage × Amperage` (mV × mA) | Signed values are 64-bit two's complement: `ioreg` prints −3163 mA as 18446744073709548453 |
+| Data age | `UpdateTime` (Unix seconds) | Shown in the header when the live sensors aren't available |
 | Accessory output (USB-C out) | `PowerOutDetails[] → Watts` (mW, despite the name), `PortIndex` | Apple silicon only |
 | Charger voltage, name | `AdapterVoltage`, `Name` / `Manufacturer` in the adapter dictionary | Returned by the public call, but not in `IOPSKeys.h`. Non-Apple bricks often have no name. |
 | Active port | `IOPortFeaturePowerSource` with a `WinningPowerSourceOption`: `ParentPortTypeDescription` (`USB-C`, `MagSafe 3`), `ParentPortNumber`, plus that option's `Voltage (mV)`, `Max Current (mA)`, `Max Power (mW)` | Fallback: `BestAdapterIndex` into `PortControllerInfo` (index only) |
@@ -99,6 +115,7 @@ Expected behavior from the keys Intel Macs publish. **Not tested on an Intel Mac
 | Battery W | Available (`Voltage × Amperage`) |
 | Health, cycles, temperature | Available (`MaxCapacity` is mAh on Intel, top-level `Temperature` and `DesignCapacity`) |
 | Incoming W, system W while plugged in | **Not available**: there's no `PowerTelemetryData`. On battery, system W = battery discharge. |
+| Live once-a-second watts | **Not expected**: Intel SMCs use different power keys. The header shows the data's age instead. |
 | Which port is charging | **Not available**: no `IOPortFeaturePowerSource` entries |
 | Accessory output, rated cycle count | **Not available** |
 
@@ -129,6 +146,7 @@ PowerScope/
   Panel/PanelController.swift       panel placement, Escape / click-outside, vibrancy
   Panel/Genie.swift                 genie and spring animations (from NetPulse)
   Views/…                           card, gauge, flow, tiles, sparkline, settings
+  Views/RollingText.swift           rolling digits that land without shifting
   Support/Settings.swift            settings + ChargeColors (the threshold config)
   Debug/DebugRender.swift           --debug-render (Debug builds only)
 docs/                               STORY, STANDARDS, VALUE_RECEIPT

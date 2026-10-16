@@ -11,8 +11,8 @@ enum Palette {
 }
 
 extension Animation {
-    /// Numbers changing value: a short in-place crossfade (`.contentTransition(.opacity)`) on a plain
-    /// ease curve. `.numericText` and springs made the digits dip and overshoot by about a pixel.
+    /// Layout and text changes that sit next to numbers. A plain ease curve, not a spring.
+    /// The numbers themselves roll with `RollingText`.
     static let numberChange = Animation.easeInOut(duration: 0.3)
 }
 
@@ -98,6 +98,8 @@ struct CardView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
+            LivePill(isLive: r.isLive, sample: monitor.sampleCount, telemetryDate: r.telemetryDate,
+                     interval: settings.pollInterval)
             Button {
                 withAnimation(.easeInOut(duration: 0.25)) { model.showSettings = true }
             } label: {
@@ -316,5 +318,69 @@ private struct StatePill: View {
         case .drainingOnAdapter, .onBattery: Palette.discharge
         case .unknown: .secondary
         }
+    }
+}
+
+/// "LIVE" with a ring that pulses each time a reading arrives. Without the SMC's live sensors it
+/// says how old the battery's last registry refresh is instead, so a frozen number never looks live.
+private struct LivePill: View {
+    let isLive: Bool
+    let sample: Int
+    let telemetryDate: Date?
+    let interval: Double
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ZStack {
+                if isLive {
+                    Circle()
+                        .stroke(Palette.charge, lineWidth: 1.5)
+                        .phaseAnimator(Pulse.allCases, trigger: sample) { ring, phase in
+                            ring.scaleEffect(phase.scale).opacity(phase.opacity)
+                        } animation: { phase in
+                            phase == .expand ? .easeOut(duration: 0.9) : nil
+                        }
+                }
+                Circle()
+                    .fill(isLive ? Palette.charge : Color.secondary)
+                    .frame(width: 6, height: 6)
+            }
+            .frame(width: 12, height: 12)
+            if isLive {
+                Text("LIVE")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .tracking(0.6)
+                    .foregroundStyle(Palette.charge)
+            } else {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(staleText(at: context.date))
+                        .font(.system(size: 10, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.leading, 5)
+        .padding(.trailing, 8)
+        .padding(.vertical, 3)
+        .background(Capsule().fill((isLive ? Palette.charge : Color.secondary).opacity(0.13)))
+        .help(isLive
+              ? "Watts update every \(Int(interval)) s from the power sensors. Battery details refresh about once a minute."
+              : "This Mac's live power sensors aren't available. Readings refresh when macOS updates the battery, about once a minute.")
+    }
+
+    private func staleText(at now: Date) -> String {
+        guard let telemetryDate else { return "Not live" }
+        let age = max(0, Int(now.timeIntervalSince(telemetryDate)))
+        return age < 60 ? "Updated \(age) s ago" : "Updated \(age / 60) min ago"
+    }
+
+    private enum Pulse: CaseIterable {
+        case rest, start, expand
+
+        var scale: CGFloat { self == .start ? 0.5 : 1.7 }
+        var opacity: Double { self == .start ? 0.9 : 0 }
     }
 }

@@ -36,7 +36,19 @@ struct PowerSnapshot: Equatable {
     var batteryVoltage: Double?       // V
     var batteryCurrent: Double?       // A, + charging
 
+    /// Raw once-a-second sensor values from the SMC, when this Mac has them.
+    var live: LiveReading?
+    /// True when the watts above come from `live` rather than the once-a-minute registry.
+    var isLive = false
+    /// When the battery's IORegistry entry last refreshed.
+    var telemetryDate: Date?
+
     static let empty = PowerSnapshot()
+}
+
+struct LiveReading: Equatable {
+    var incoming: Double              // W from the adapter
+    var battery: Double?              // W, sign as the SMC reports it (unverified)
 }
 
 struct AdapterInfo: Equatable {

@@ -38,6 +38,7 @@ enum PowerReader {
         static let fullyCharged = "FullyCharged"
         static let avgTimeToFull = "AvgTimeToFull"         // minutes, 65535 = no estimate
         static let avgTimeToEmpty = "AvgTimeToEmpty"
+        static let updateTime = "UpdateTime"               // Unix seconds of the gauge's last refresh
         static let adapterDetails = "AdapterDetails"
         static let chargerData = "ChargerData"
         static let notChargingReason = "NotChargingReason"
@@ -158,11 +159,31 @@ enum PowerReader {
                                     ?? int(pack?[Registry.designCapacity]))
         s.fullChargeCapacity = positive(int(battery?[Registry.rawMaxCapacity]) ?? int(batteryData?[Registry.fullChargeCapacity])
                                         ?? int(pack?[Registry.rawMaxCapacity]) ?? intelMaxCapacity(battery))
+        s.live = liveReading()
+        s.telemetryDate = double(battery?[Registry.updateTime]).map { Date(timeIntervalSince1970: $0) }
+
         let temperatures: [Any?] = [battery?[Registry.temperature], batteryData?[Registry.temperature], pack?[Registry.temperature],
                                     battery?[Registry.virtualTemperature], pack?[Registry.virtualTemperature]]
         s.temperatureC = temperatures.lazy.compactMap { double($0).map { $0 / 100 } }.first { $0 > -20 && $0 < 90 }
 
         return s
+    }
+
+    // MARK: - Live watts (SMC)
+
+    /// The battery's IORegistry entry refreshes only once a minute, so its watts can sit unchanged
+    /// for a long time. The SMC's power sensors update about once a second. Checked on a MacBook Air
+    /// M3 (macOS 27): `PDTR` equals PowerTelemetryData's SystemPowerIn at every registry refresh.
+    /// `SBAP`'s sign convention isn't known, so PowerMonitor checks it against the registry.
+    /// nil when this Mac's SMC doesn't have the keys (Intel, or a future rename).
+    private static func liveReading() -> LiveReading? {
+        guard let smc = SMC.shared, let input = smc.float(SMCKey.dcInPower) else { return nil }
+        return LiveReading(incoming: max(0, input), battery: smc.float(SMCKey.batteryPower))
+    }
+
+    private enum SMCKey {
+        static let dcInPower = "PDTR"      // W, power coming in from the adapter
+        static let batteryPower = "SBAP"   // W, battery; sign checked at run time
     }
 
     // MARK: - Change notifications (public)
@@ -324,6 +345,76 @@ enum PowerReader {
     private static func intelMaxCapacity(_ battery: [String: Any]?) -> Int? {
         guard let max = int(battery?[Registry.maxCapacity]), max > 100 else { return nil }
         return max
+    }
+}
+
+/// A read-only connection to the AppleSMC user client (no privileges needed to read).
+/// The parameter block must match the kernel's C struct byte for byte: 80 bytes.
+private final class SMC {
+    static let shared = SMC()
+
+    private var connection: io_connect_t = 0
+
+    private init?() {
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSMC"))
+        guard service != 0 else { return nil }
+        defer { IOObjectRelease(service) }
+        guard IOServiceOpen(service, mach_task_self_, 0, &connection) == KERN_SUCCESS else { return nil }
+    }
+
+    deinit { IOServiceClose(connection) }
+
+    /// A key's value when the SMC stores it as a 32-bit float ("flt "), the type power sensors use.
+    func float(_ key: String) -> Double? {
+        var info = Param(key: Self.fourCC(key), command: Command.keyInfo)
+        guard let keyInfo = call(&info), keyInfo.keyInfo.dataType == Self.fourCC("flt "), keyInfo.keyInfo.dataSize == 4 else { return nil }
+        var read = Param(key: Self.fourCC(key), command: Command.readKey)
+        read.keyInfo.dataSize = keyInfo.keyInfo.dataSize
+        guard let out = call(&read) else { return nil }
+        let value = withUnsafeBytes(of: out.bytes) { Double($0.loadUnaligned(as: Float32.self)) }
+        return value.isFinite ? value : nil
+    }
+
+    private enum Command {
+        static let readKey: UInt8 = 5
+        static let keyInfo: UInt8 = 9
+    }
+
+    private func call(_ input: inout Param) -> Param? {
+        var output = Param()
+        var size = MemoryLayout<Param>.stride
+        let result = IOConnectCallStructMethod(connection, 2, &input, MemoryLayout<Param>.stride, &output, &size)
+        return result == KERN_SUCCESS && output.result == 0 ? output : nil
+    }
+
+    private static func fourCC(_ s: String) -> UInt32 { s.utf8.reduce(0) { $0 << 8 | UInt32($1) } }
+
+    private struct Version { var major: UInt8 = 0, minor: UInt8 = 0, build: UInt8 = 0, reserved: UInt8 = 0; var release: UInt16 = 0 }
+    private struct PowerLimits { var version: UInt16 = 0, length: UInt16 = 0; var cpu: UInt32 = 0, gpu: UInt32 = 0, memory: UInt32 = 0 }
+    private struct KeyInfo {
+        var dataSize: UInt32 = 0
+        var dataType: UInt32 = 0
+        var attributes: UInt8 = 0
+        var padding: (UInt8, UInt8, UInt8) = (0, 0, 0)    // C pads this struct to 12 bytes
+    }
+    private struct Param {
+        var key: UInt32 = 0
+        var version = Version()
+        var limits = PowerLimits()
+        var keyInfo = KeyInfo()
+        var result: UInt8 = 0
+        var status: UInt8 = 0
+        var command: UInt8 = 0
+        var data32: UInt32 = 0
+        var bytes: (UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8,
+                    UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8) =
+            (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+
+        init() {}
+        init(key: UInt32, command: UInt8) {
+            self.key = key
+            self.command = command
+        }
     }
 }
 

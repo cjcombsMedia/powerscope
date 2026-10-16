@@ -45,10 +45,9 @@ struct MetricTile: View {
             switch value {
             case .number(let number, let unit):
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    Text(number)
+                    RollingText(text: number, distance: 9)
                         .font(.system(size: 19, weight: .semibold, design: .rounded))
                         .monospacedDigit()
-                        .contentTransition(.opacity)
                     if let unit {
                         Text(unit)
                             .font(.system(size: 11, weight: .medium, design: .rounded))
@@ -282,11 +281,9 @@ struct HealthStrip: View {
                     .foregroundStyle(.secondary)
             }
             if let value {
-                Text(value)
+                RollingText(text: value, distance: 7)
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
                     .monospacedDigit()
-                    .contentTransition(.opacity)
-                    .animation(.numberChange, value: value)
                 if let detail {
                     Text(detail)
                         .font(.system(size: 9.5))

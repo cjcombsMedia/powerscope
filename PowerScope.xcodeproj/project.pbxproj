@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		0B33BBD19481E2A35813AA24 /* DebugRender.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1371CE0C2CADC7D2DE376A29 /* DebugRender.swift */; };
 		14135A6FEE1A1388F6246E86 /* PowerReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0590183659CDEE3CD159F65B /* PowerReader.swift */; };
+		3FBFCE3D3C86EAAE2547FA93 /* RollingText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76BA2F5133D31CB4C60F162D /* RollingText.swift */; };
 		4A5C8A4F7D514FA9949D6B79 /* Format.swift in Sources */ = {isa = PBXBuildFile; fileRef = D051A584C8FA5D172FE2CE6F /* Format.swift */; };
 		59F90513A0F9198F32C3BF40 /* PanelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF55533F659E17CFC63B9033 /* PanelController.swift */; };
 		6055C7DD1D29A1BA5A5D9AFE /* Genie.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3070E872D09079584A1AE673 /* Genie.swift */; };
@@ -40,6 +41,7 @@
 		502E53F880A0824958F4376B /* PowerScope.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PowerScope.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		53B1A14C62E5215DCC5D31DF /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
 		55F4ED63CB624E8C3F8CE97A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		76BA2F5133D31CB4C60F162D /* RollingText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RollingText.swift; sourceTree = "<group>"; };
 		BE1E09016B2CE6B2E8D72661 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		D051A584C8FA5D172FE2CE6F /* Format.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Format.swift; sourceTree = "<group>"; };
 		D3D4A075E21453E4E497D357 /* SparklineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SparklineView.swift; sourceTree = "<group>"; };
@@ -97,6 +99,7 @@
 				1F88DBF3F80A600B20DAA6A8 /* BatteryGauge.swift */,
 				D5B17B842F1BB77A56D7B26C /* CardView.swift */,
 				39492B1CEED1B88FFC3E8612 /* PowerFlowView.swift */,
+				76BA2F5133D31CB4C60F162D /* RollingText.swift */,
 				55F4ED63CB624E8C3F8CE97A /* SettingsView.swift */,
 				D3D4A075E21453E4E497D357 /* SparklineView.swift */,
 				3025AB73FF8051935CB519F5 /* Tiles.swift */,
@@ -240,6 +243,7 @@
 				FD0A2A200142B370F8AE10D7 /* PowerMonitor.swift in Sources */,
 				14135A6FEE1A1388F6246E86 /* PowerReader.swift in Sources */,
 				AD7F5E808AF96CE505E22DBD /* PowerSnapshot.swift in Sources */,
+				3FBFCE3D3C86EAAE2547FA93 /* RollingText.swift in Sources */,
 				CC04F0542580AE836D113657 /* Settings.swift in Sources */,
 				A3130D9BD429758DE4E1C08C /* SettingsView.swift in Sources */,
 				B0458E4FF73AB6BE1C678EE2 /* SparklineView.swift in Sources */,
