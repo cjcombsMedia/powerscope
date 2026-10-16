@@ -95,8 +95,8 @@ struct PowerFlowView: View {
                 Text(value)
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .animation(.smooth(duration: 0.5), value: value)
+                    .contentTransition(.opacity)
+                    .animation(.numberChange, value: value)
             }
         }
         .frame(width: Self.nodeWidth, height: Self.height, alignment: .top)
@@ -249,7 +249,7 @@ private struct AccessoryRow: View {
                 Text("USB-C out · \(Format.watts(output.watts)) W")
                     .font(.system(size: 11, weight: .semibold, design: .rounded))
                     .monospacedDigit()
-                    .contentTransition(.numericText())
+                    .contentTransition(.opacity)
                 Text(output.portIndex.map { "powering a device · port index \($0)" } ?? "powering a device")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)

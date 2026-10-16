@@ -10,6 +10,12 @@ enum Palette {
     static let accessory = Color(red: 0.62, green: 0.45, blue: 1.0)
 }
 
+extension Animation {
+    /// Numbers changing value: a short in-place crossfade (`.contentTransition(.opacity)`) on a plain
+    /// ease curve. `.numericText` and springs made the digits dip and overshoot by about a pixel.
+    static let numberChange = Animation.easeInOut(duration: 0.3)
+}
+
 struct CardView: View {
     static let width: CGFloat = 360
     static let cornerRadius: CGFloat = 20
@@ -133,11 +139,11 @@ struct CardView: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
-                    .contentTransition(.numericText())
+                    .contentTransition(.opacity)
                 StatePill(state: r.state)
                     .padding(.top, 2)
             }
-            .animation(.smooth(duration: 0.4), value: detail)
+            .animation(.numberChange, value: detail)
             Spacer(minLength: 0)
         }
     }

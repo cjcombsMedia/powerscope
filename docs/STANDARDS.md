@@ -33,7 +33,7 @@ Checked 2026-10-16. Recheck when a new framework is added, or after 90 days (nex
 | SwiftUI `MenuBarExtra` | **Not used, on purpose** | [MenuBarExtra](https://developer.apple.com/documentation/swiftui/menubarextra) | macOS 13+. The brief ruled it out because its label is rendered as a template; `NSStatusItem` keeps the glyph's color. |
 | AppKit `NSVisualEffectView` (`.popover`, `.behindWindow`) | Card vibrancy | [NSVisualEffectView](https://developer.apple.com/documentation/appkit/nsvisualeffectview) | Doc link; not re-verified this iteration. Vibrancy can't be snapshotted, so the genie uses an opaque rendering of the card. |
 | Core Animation (`CAKeyframeAnimation`, `CASpringAnimation`) | Genie and spring animations | [Core Animation](https://developer.apple.com/documentation/quartzcore) | Doc link; not re-verified this iteration. Same approach as NetPulse. |
-| SwiftUI (`Canvas`, `TimelineView`, `contentTransition(.numericText)`, `onGeometryChange`) | Card UI, flow dots, sparkline | [SwiftUI](https://developer.apple.com/documentation/swiftui) | Doc link; not re-verified this iteration. All available on macOS 14. |
+| SwiftUI (`Canvas`, `TimelineView`, `contentTransition`, `onGeometryChange`) | Card UI, flow dots, sparkline | [SwiftUI](https://developer.apple.com/documentation/swiftui), [ContentTransition](https://developer.apple.com/documentation/swiftui/contenttransition) | All available on macOS 14. **Measured 2026-10-16:** `.numericText` moves digits about 0.9 px vertically and overshoots even on a plain ease curve, so numbers use `.opacity` (in-place crossfade). A `Canvas` clips anything drawn past its bounds, so glows need a margin (`.padding(-margin)`). |
 
 ## External services
 

@@ -14,25 +14,30 @@ struct BatteryGauge: View {
     var body: some View {
         let fraction = revealed ? ((percent ?? 0) / 100).clamped(to: 0...1) : 0
         ZStack {
-            Circle()
-                .stroke(Color.primary.opacity(0.08), lineWidth: line)
-            if fraction > 0.004 {
-                arc(fraction)
-                    .stroke(color.opacity(0.5), style: StrokeStyle(lineWidth: line, lineCap: .round))
-                    .blur(radius: 7)
-                arc(fraction)
-                    .stroke(AngularGradient(colors: [color.opacity(0.6), color], center: .center,
-                                            startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * max(fraction, 0.02))),
-                            style: StrokeStyle(lineWidth: line, lineCap: .round))
+            ZStack {
+                Circle()
+                    .stroke(Color.primary.opacity(0.08), lineWidth: line)
+                if fraction > 0.004 {
+                    arc(fraction)
+                        .stroke(color.opacity(0.5), style: StrokeStyle(lineWidth: line, lineCap: .round))
+                        .blur(radius: 7)
+                    arc(fraction)
+                        .stroke(AngularGradient(colors: [color.opacity(0.6), color], center: .center,
+                                                startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * max(fraction, 0.02))),
+                                style: StrokeStyle(lineWidth: line, lineCap: .round))
+                }
+                if state == .charging && revealed {
+                    ChargingSpark(fraction: fraction, line: line)
+                }
             }
-            if state == .charging && revealed {
-                ChargingSpark(fraction: fraction, line: line)
-            }
+            // The spring is for the ring only; on the digits it made them overshoot.
+            .animation(.spring(duration: 0.9, bounce: 0.15), value: fraction)
             VStack(spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 1) {
                     Text(percent.map { "\(Int($0.rounded()))" } ?? "—")
                         .font(.system(size: 34, weight: .bold, design: .rounded))
-                        .contentTransition(.numericText(value: percent ?? 0))
+                        .monospacedDigit()
+                        .contentTransition(.opacity)
                     if percent != nil {
                         Text("%")
                             .font(.system(size: 15, weight: .semibold, design: .rounded))
@@ -44,10 +49,9 @@ struct BatteryGauge: View {
                     .foregroundStyle(tint)
                     .contentTransition(.symbolEffect(.replace))
             }
+            .animation(.numberChange, value: percent)
         }
         .padding(line / 2)
-        .animation(.spring(duration: 0.9, bounce: 0.15), value: fraction)
-        .animation(.smooth(duration: 0.4), value: percent)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Battery \(percent.map { "\(Int($0.rounded())) percent" } ?? "unknown")")
     }
@@ -79,6 +83,9 @@ private struct ChargingSpark: View {
     let fraction: Double
     let line: CGFloat
 
+    /// Room around the ring so the glow isn't cut off at the edge of the canvas.
+    private var margin: CGFloat { line * 2 }
+
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
             Canvas { ctx, size in
@@ -86,7 +93,7 @@ private struct ChargingSpark: View {
                 let period = 2.2
                 let u = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
                 let angle = (-90 + 360 * fraction * u) * .pi / 180
-                let radius = min(size.width, size.height) / 2
+                let radius = min(size.width, size.height) / 2 - margin
                 let p = CGPoint(x: size.width / 2 + cos(angle) * radius, y: size.height / 2 + sin(angle) * radius)
                 let fade = sin(u * .pi)
                 ctx.drawLayer { glow in
@@ -99,6 +106,7 @@ private struct ChargingSpark: View {
                          with: .color(.white.opacity(0.95 * fade)))
             }
         }
+        .padding(-margin)
         .allowsHitTesting(false)
     }
 }

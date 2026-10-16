@@ -48,7 +48,7 @@ struct MetricTile: View {
                     Text(number)
                         .font(.system(size: 19, weight: .semibold, design: .rounded))
                         .monospacedDigit()
-                        .contentTransition(.numericText())
+                        .contentTransition(.opacity)
                     if let unit {
                         Text(unit)
                             .font(.system(size: 11, weight: .medium, design: .rounded))
@@ -76,7 +76,7 @@ struct MetricTile: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .animation(.smooth(duration: 0.5), value: value)
+        .animation(.numberChange, value: value)
         .frame(maxWidth: .infinity, minHeight: 52, alignment: .topLeading)
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -285,8 +285,8 @@ struct HealthStrip: View {
                 Text(value)
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
                     .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .animation(.smooth(duration: 0.5), value: value)
+                    .contentTransition(.opacity)
+                    .animation(.numberChange, value: value)
                 if let detail {
                     Text(detail)
                         .font(.system(size: 9.5))
