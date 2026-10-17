@@ -8,46 +8,64 @@
 
 /* Begin PBXBuildFile section */
 		0B33BBD19481E2A35813AA24 /* DebugRender.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1371CE0C2CADC7D2DE376A29 /* DebugRender.swift */; };
+		10A594A2581FF11F00742A3B /* Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EDEE33C06425C3AC845F24B /* Palette.swift */; };
 		14135A6FEE1A1388F6246E86 /* PowerReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0590183659CDEE3CD159F65B /* PowerReader.swift */; };
+		20B96AF8A2A98B3853C632FA /* PowerSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B17A960853749116C79683D /* PowerSnapshot.swift */; };
+		220679B39834D287A83D43DA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 08B794CD56B60E913C3D860B /* Assets.xcassets */; };
+		28500B3D569BE6AAF5A78632 /* Format.swift in Sources */ = {isa = PBXBuildFile; fileRef = D051A584C8FA5D172FE2CE6F /* Format.swift */; };
 		3FBFCE3D3C86EAAE2547FA93 /* RollingText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76BA2F5133D31CB4C60F162D /* RollingText.swift */; };
 		4A5C8A4F7D514FA9949D6B79 /* Format.swift in Sources */ = {isa = PBXBuildFile; fileRef = D051A584C8FA5D172FE2CE6F /* Format.swift */; };
+		53BC03BD735311942CE18F3A /* Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EDEE33C06425C3AC845F24B /* Palette.swift */; };
 		59F90513A0F9198F32C3BF40 /* PanelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF55533F659E17CFC63B9033 /* PanelController.swift */; };
 		6055C7DD1D29A1BA5A5D9AFE /* Genie.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3070E872D09079584A1AE673 /* Genie.swift */; };
+		6CEC2C37A8E536F471637D05 /* PhoneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F737313C840855C327BCF7E8 /* PhoneView.swift */; };
 		799E883C174F559C65BA1AAB /* BatteryGauge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F88DBF3F80A600B20DAA6A8 /* BatteryGauge.swift */; };
 		8AC07084E546AE1239A09AAD /* PowerFlowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39492B1CEED1B88FFC3E8612 /* PowerFlowView.swift */; };
 		97B366B7DC3F2C61297235F2 /* BatteryGlyph.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE198A98A86AD6082C56C845 /* BatteryGlyph.swift */; };
 		A3130D9BD429758DE4E1C08C /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55F4ED63CB624E8C3F8CE97A /* SettingsView.swift */; };
+		A762D5228F26E7C278C40259 /* Tiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3025AB73FF8051935CB519F5 /* Tiles.swift */; };
+		A8A48281AA9D5D40ED4BAC7D /* PhonePowerReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97F51725FB97EC5CA2963BB6 /* PhonePowerReader.swift */; };
 		AD7F5E808AF96CE505E22DBD /* PowerSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B17A960853749116C79683D /* PowerSnapshot.swift */; };
 		B0458E4FF73AB6BE1C678EE2 /* SparklineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3D4A075E21453E4E497D357 /* SparklineView.swift */; };
 		B3C3F937D8FD89C4FFBE9DC8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E5F3B9E5571CB8422A5637E9 /* Assets.xcassets */; };
+		B47E855DE92F700C6879BC8E /* BatteryGauge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F88DBF3F80A600B20DAA6A8 /* BatteryGauge.swift */; };
+		B48C637B4BCBAFA4BD6F288C /* PhoneMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A7705E8E5B7F0D514DD5F07 /* PhoneMonitor.swift */; };
 		B73B8565CEAF9961B9A57800 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE1E09016B2CE6B2E8D72661 /* App.swift */; };
 		CC04F0542580AE836D113657 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53B1A14C62E5215DCC5D31DF /* Settings.swift */; };
 		E36707D32134468191F696C9 /* StatusItemController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D711A039857E4760034B0FA /* StatusItemController.swift */; };
 		E4F70392A02A0DEEADF77DF6 /* CardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5B17B842F1BB77A56D7B26C /* CardView.swift */; };
 		E97C0C006AC15989F5112D3F /* Tiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3025AB73FF8051935CB519F5 /* Tiles.swift */; };
+		FA15A58F8A7CC2D9E6CFD790 /* RollingText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76BA2F5133D31CB4C60F162D /* RollingText.swift */; };
 		FD0A2A200142B370F8AE10D7 /* PowerMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5452072EE9D2E565E906DC8 /* PowerMonitor.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		0590183659CDEE3CD159F65B /* PowerReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerReader.swift; sourceTree = "<group>"; };
+		08B794CD56B60E913C3D860B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		0B17A960853749116C79683D /* PowerSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerSnapshot.swift; sourceTree = "<group>"; };
 		1371CE0C2CADC7D2DE376A29 /* DebugRender.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugRender.swift; sourceTree = "<group>"; };
 		172878FE353BC05716ABBF52 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		1D711A039857E4760034B0FA /* StatusItemController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusItemController.swift; sourceTree = "<group>"; };
 		1F88DBF3F80A600B20DAA6A8 /* BatteryGauge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryGauge.swift; sourceTree = "<group>"; };
+		2211B671F159AF2B25E4DFB7 /* PowerSources.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PowerSources.h; sourceTree = "<group>"; };
 		3025AB73FF8051935CB519F5 /* Tiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tiles.swift; sourceTree = "<group>"; };
 		3070E872D09079584A1AE673 /* Genie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Genie.swift; sourceTree = "<group>"; };
 		39492B1CEED1B88FFC3E8612 /* PowerFlowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerFlowView.swift; sourceTree = "<group>"; };
+		4A7705E8E5B7F0D514DD5F07 /* PhoneMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneMonitor.swift; sourceTree = "<group>"; };
 		502E53F880A0824958F4376B /* PowerScope.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PowerScope.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		53B1A14C62E5215DCC5D31DF /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
 		55F4ED63CB624E8C3F8CE97A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		76BA2F5133D31CB4C60F162D /* RollingText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RollingText.swift; sourceTree = "<group>"; };
+		7EDEE33C06425C3AC845F24B /* Palette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Palette.swift; sourceTree = "<group>"; };
+		97F51725FB97EC5CA2963BB6 /* PhonePowerReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePowerReader.swift; sourceTree = "<group>"; };
+		BA9EA1B641F2B23ED3DCF5C2 /* PowerScopeiOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PowerScopeiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BE1E09016B2CE6B2E8D72661 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		D051A584C8FA5D172FE2CE6F /* Format.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Format.swift; sourceTree = "<group>"; };
 		D3D4A075E21453E4E497D357 /* SparklineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SparklineView.swift; sourceTree = "<group>"; };
 		D5452072EE9D2E565E906DC8 /* PowerMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerMonitor.swift; sourceTree = "<group>"; };
 		D5B17B842F1BB77A56D7B26C /* CardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardView.swift; sourceTree = "<group>"; };
 		E5F3B9E5571CB8422A5637E9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F737313C840855C327BCF7E8 /* PhoneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneView.swift; sourceTree = "<group>"; };
 		FE198A98A86AD6082C56C845 /* BatteryGlyph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryGlyph.swift; sourceTree = "<group>"; };
 		FF55533F659E17CFC63B9033 /* PanelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -57,6 +75,7 @@
 			isa = PBXGroup;
 			children = (
 				D051A584C8FA5D172FE2CE6F /* Format.swift */,
+				7EDEE33C06425C3AC845F24B /* Palette.swift */,
 				53B1A14C62E5215DCC5D31DF /* Settings.swift */,
 			);
 			path = Support;
@@ -81,6 +100,7 @@
 			isa = PBXGroup;
 			children = (
 				502E53F880A0824958F4376B /* PowerScope.app */,
+				BA9EA1B641F2B23ED3DCF5C2 /* PowerScopeiOS.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -105,6 +125,18 @@
 				3025AB73FF8051935CB519F5 /* Tiles.swift */,
 			);
 			path = Views;
+			sourceTree = "<group>";
+		};
+		51E3C7483F0721766A980DC6 /* PowerScopeiOS */ = {
+			isa = PBXGroup;
+			children = (
+				08B794CD56B60E913C3D860B /* Assets.xcassets */,
+				4A7705E8E5B7F0D514DD5F07 /* PhoneMonitor.swift */,
+				97F51725FB97EC5CA2963BB6 /* PhonePowerReader.swift */,
+				F737313C840855C327BCF7E8 /* PhoneView.swift */,
+				2211B671F159AF2B25E4DFB7 /* PowerSources.h */,
+			);
+			path = PowerScopeiOS;
 			sourceTree = "<group>";
 		};
 		56BCFFDE68BFACA2EB14D4D4 /* App */ = {
@@ -146,6 +178,7 @@
 			isa = PBXGroup;
 			children = (
 				22C68151A296CF75A6DE78ED /* PowerScope */,
+				51E3C7483F0721766A980DC6 /* PowerScopeiOS */,
 				2392557C0251E454480C2A8E /* Products */,
 			);
 			sourceTree = "<group>";
@@ -163,6 +196,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		158065B8296AB73B893589ED /* PowerScopeiOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0550B118900FCA65906B7B8A /* Build configuration list for PBXNativeTarget "PowerScopeiOS" */;
+			buildPhases = (
+				189E05958BEF4544175A2A5A /* Sources */,
+				1D9E695ACD2CF9D69A9F02FF /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PowerScopeiOS;
+			packageProductDependencies = (
+			);
+			productName = PowerScopeiOS;
+			productReference = BA9EA1B641F2B23ED3DCF5C2 /* PowerScopeiOS.app */;
+			productType = "com.apple.product-type.application";
+		};
 		441156F1B3BFA429755AAF48 /* PowerScope */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = E5DAF025A1F0851A330461A5 /* Build configuration list for PBXNativeTarget "PowerScope" */;
@@ -190,6 +241,10 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					158065B8296AB73B893589ED = {
+						DevelopmentTeam = HUYKA6BQUX;
+						ProvisioningStyle = Automatic;
+					};
 					441156F1B3BFA429755AAF48 = {
 						DevelopmentTeam = "";
 						ProvisioningStyle = Manual;
@@ -211,11 +266,20 @@
 			projectRoot = "";
 			targets = (
 				441156F1B3BFA429755AAF48 /* PowerScope */,
+				158065B8296AB73B893589ED /* PowerScopeiOS */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		1D9E695ACD2CF9D69A9F02FF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				220679B39834D287A83D43DA /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		53D958C0559022065B49295A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -227,6 +291,22 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		189E05958BEF4544175A2A5A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B47E855DE92F700C6879BC8E /* BatteryGauge.swift in Sources */,
+				28500B3D569BE6AAF5A78632 /* Format.swift in Sources */,
+				53BC03BD735311942CE18F3A /* Palette.swift in Sources */,
+				B48C637B4BCBAFA4BD6F288C /* PhoneMonitor.swift in Sources */,
+				A8A48281AA9D5D40ED4BAC7D /* PhonePowerReader.swift in Sources */,
+				6CEC2C37A8E536F471637D05 /* PhoneView.swift in Sources */,
+				20B96AF8A2A98B3853C632FA /* PowerSnapshot.swift in Sources */,
+				FA15A58F8A7CC2D9E6CFD790 /* RollingText.swift in Sources */,
+				A762D5228F26E7C278C40259 /* Tiles.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		5BC018721950032919EA0B49 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -238,6 +318,7 @@
 				0B33BBD19481E2A35813AA24 /* DebugRender.swift in Sources */,
 				4A5C8A4F7D514FA9949D6B79 /* Format.swift in Sources */,
 				6055C7DD1D29A1BA5A5D9AFE /* Genie.swift in Sources */,
+				10A594A2581FF11F00742A3B /* Palette.swift in Sources */,
 				59F90513A0F9198F32C3BF40 /* PanelController.swift in Sources */,
 				8AC07084E546AE1239A09AAD /* PowerFlowView.swift in Sources */,
 				FD0A2A200142B370F8AE10D7 /* PowerMonitor.swift in Sources */,
@@ -271,6 +352,36 @@
 				SDKROOT = macosx;
 			};
 			name = Release;
+		};
+		5C0A3AC447E66221D18792FF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = HUYKA6BQUX;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = PowerScope;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"-framework",
+					IOKit,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.cjcombs.powerscope.ios;
+				PRODUCT_NAME = PowerScope;
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = PowerScopeiOS/PowerSources.h;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
 		};
 		71ADF7D97586C216ECA01092 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -337,7 +448,6 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = macosx;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -402,10 +512,39 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = macosx;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		CB848ED0809BFB6196118AA1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = HUYKA6BQUX;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = PowerScope;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"-framework",
+					IOKit,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.cjcombs.powerscope.ios;
+				PRODUCT_NAME = PowerScope;
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = PowerScopeiOS/PowerSources.h;
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
@@ -429,6 +568,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		0550B118900FCA65906B7B8A /* Build configuration list for PBXNativeTarget "PowerScopeiOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5C0A3AC447E66221D18792FF /* Debug */,
+				CB848ED0809BFB6196118AA1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		775151DC4548B33662B04596 /* Build configuration list for PBXProject "PowerScope" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

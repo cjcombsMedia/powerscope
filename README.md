@@ -27,6 +27,32 @@ It's signed to run locally (ad hoc, no team), so it builds on any Mac with Xcode
 set up. It doesn't need the Metal Toolchain (see *The genie* below). `project.yml` is the XcodeGen
 spec; run `xcodegen generate` if you add files.
 
+## iPhone app
+
+`PowerScopeiOS` is the same idea for the iPhone itself, in the same style: the gauge, a Charger →
+iPhone flow, and tiles for the charger (rated W, V × A), wired or wireless, time to full or
+remaining, Low Power Mode and heat. It also has a chart of charge over the session and a measured
+charge rate in %/hr. It updates the moment you plug in or unplug (UIDevice notifications) and every
+2 s while it's open. It records only while it's open.
+
+iOS shows apps much less than macOS. A probe app on an iPhone 16 Pro (iOS 27) found:
+
+| Data | iPhone |
+|---|---|
+| Battery %, charging / full / on battery, time to full and empty | Available: `UIDevice`, plus IOPowerSources' battery dictionary (exported by IOKit on iOS, header not in the SDK, so `PowerScopeiOS/PowerSources.h` declares it) |
+| Charger watts, voltage, current, wired or wireless, USB-PD voltages | Available: `IOPSCopyExternalPowerAdapterDetails` (`Watts`, `AdapterVoltage`, `Current`, `IsWireless`, `UsbHvcMenu`) |
+| Low Power Mode, thermal state | Available: `ProcessInfo` |
+| Live watts, voltage, current, temperature, health, cycle count | **Not available**: the battery's IORegistry entry shows apps only `ExternalConnected`, and the SMC can't be opened. The app says so. |
+
+The shared files (`PowerSnapshot`, `Format`, `Palette`, `RollingText`, `BatteryGauge`, `Tiles`) are
+compiled into both apps. The iPhone app is signed with team `HUYKA6BQUX` and installs to a connected
+phone:
+
+```bash
+xcodebuild -project PowerScope.xcodeproj -scheme PowerScopeiOS -destination 'id=<iPhone UDID>' -allowProvisioningUpdates build
+xcrun devicectl device install app --device <iPhone UDID> build/…/Debug-iphoneos/PowerScope.app
+```
+
 ## Using it
 
 - **Click** the battery: open or close the card. **Shift-click**: slow-motion genie.
@@ -170,6 +196,7 @@ PowerScope/
   Views/RollingText.swift           rolling digits that land without shifting
   Support/Settings.swift            settings + ChargeColors (the threshold config)
   Debug/DebugRender.swift           --debug-render (Debug builds only)
+PowerScopeiOS/                      the iPhone app: reader, monitor, screen, icon
 docs/                               STORY, STANDARDS, VALUE_RECEIPT
 screenshots/
 ```

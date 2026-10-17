@@ -6,7 +6,11 @@ enum TileValue: Equatable {
     case dash                // known to be nothing (not plugged in)
     case unavailable         // this Mac doesn't report it
 
+    #if os(macOS)
     static let unavailableText = "Not available on this Mac"
+    #else
+    static let unavailableText = "Not available on iPhone"
+    #endif
 }
 
 private struct TileBackground: ViewModifier {

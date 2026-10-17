@@ -1,21 +1,5 @@
 import SwiftUI
 
-enum Palette {
-    static let inflow = Color(red: 0.16, green: 0.78, blue: 0.76)
-    static let system = Color(red: 0.38, green: 0.55, blue: 1.0)
-    static let charge = Color(nsColor: .systemGreen)
-    static let discharge = Color(red: 1.0, green: 0.58, blue: 0.18)
-    static let charger = Color(red: 1.0, green: 0.78, blue: 0.16)
-    static let time = Color(red: 0.69, green: 0.49, blue: 1.0)
-    static let accessory = Color(red: 0.62, green: 0.45, blue: 1.0)
-}
-
-extension Animation {
-    /// Layout and text changes that sit next to numbers. A plain ease curve, not a spring.
-    /// The numbers themselves roll with `RollingText`.
-    static let numberChange = Animation.easeInOut(duration: 0.3)
-}
-
 struct CardView: View {
     static let width: CGFloat = 360
     static let cornerRadius: CGFloat = 20

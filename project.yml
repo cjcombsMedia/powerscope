@@ -31,3 +31,34 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         COMBINE_HIDPI_IMAGES: YES
+  PowerScopeiOS:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: PowerScopeiOS
+      # Shared with the Mac app (no AppKit in these).
+      - path: PowerScope/Power/PowerSnapshot.swift
+      - path: PowerScope/Support/Format.swift
+      - path: PowerScope/Support/Palette.swift
+      - path: PowerScope/Views/RollingText.swift
+      - path: PowerScope/Views/BatteryGauge.swift
+      - path: PowerScope/Views/Tiles.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cjcombs.powerscope.ios
+        PRODUCT_NAME: PowerScope
+        # Installed on a real iPhone, so it's signed with your team (the Mac app is signed locally).
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: Apple Development
+        DEVELOPMENT_TEAM: HUYKA6BQUX
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_OBJC_BRIDGING_HEADER: PowerScopeiOS/PowerSources.h
+        OTHER_LDFLAGS: ["-framework", "IOKit"]
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: PowerScope
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
