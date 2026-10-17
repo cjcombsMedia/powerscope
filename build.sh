@@ -3,6 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# If xcode-select points at the Command Line Tools, use the Xcode app for this build only.
+if [[ -z "${DEVELOPER_DIR:-}" ]] && ! xcodebuild -version >/dev/null 2>&1 && [[ -d /Applications/Xcode.app ]]; then
+    export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+fi
+
 xcodebuild -project PowerScope.xcodeproj -scheme PowerScope -configuration Release \
     -derivedDataPath build/DerivedData -quiet build
 APP="build/PowerScope.app"
