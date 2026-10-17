@@ -71,6 +71,27 @@ the watts come from them:
 | Incoming W | `PDTR` (float, W) | Matched the registry's `SystemPowerIn` exactly at every registry refresh |
 | Battery W | `SBAP` (float, W) | The sign convention isn't documented, so PowerScope checks it: on battery the battery must be discharging, and at each registry refresh `SBAP` must agree with the registry's `BatteryPower` in sign and roughly in size. Otherwise the registry value is used. |
 | System W | incoming − battery | The registry's own definition, so the flow always adds up. (`PSTR`, "system total", ran about 2 W different from the registry's `SystemLoad`, so it isn't used.) |
+| Device the Mac is powering | `D{n}JV` × `D{n}JI` (float V × A) for port index *n* | Index *n* is the same index `PowerOutDetails` reports as `PortIndex`, and matched USB-C port *n* here. The charging port reads 0. Matched `PowerOutDetails` within 0.1 W. |
+
+### Plugging something in
+
+The battery entry's `PowerOutDetails` (the only other source for a device's power) refreshes once a
+minute, which is why a phone used to take up to a minute to appear. Now:
+
+- **Instantly:** IOKit notifies PowerScope when a port's USB-PD link, USB data connection, power
+  source or USB device appears or disappears (`IOServiceAddMatchingNotification`). It reads at once,
+  then 8 more times in the next 4 s while the device negotiates.
+- **Which ports are devices:** a connected USB-C port (`AppleHPMInterface` `ConnectionActive`) whose
+  partner offers no power (no `IOPortFeaturePowerSource` under it), and isn't the charging port. A
+  row appears as soon as there's USB data (`IOAccessoryUSBConnectString` = `Device`) or power, reading
+  "Connecting…" until watts flow, and stays until the cable is pulled.
+- **What it is:** the name of the USB device plugged straight into that port (`USB Product Name`,
+  traced to the port through its parent's `UsbIOPort`). The port's own `SOPMfgString` is left alone:
+  it keeps the previous partner's name after a different device is connected.
+
+Measured on this Mac with an iPhone: the row appeared the moment the cable connected, watts followed
+about 1.5 s later (USB-PD negotiation), the name about 2 s later, and unplugging removed the row
+at once. It used to take up to 60 s.
 
 ### Undocumented (IORegistry, read from this Mac with `ioreg`)
 

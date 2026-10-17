@@ -39,8 +39,10 @@ struct PowerFlowView: View {
 
             ForEach(reading.accessoryOutputs) { output in
                 AccessoryRow(output: output, phases: phases)
+                    .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
             }
         }
+        .animation(.easeInOut(duration: 0.3), value: reading.accessoryOutputs.map(\.id))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilitySummary)
     }
@@ -240,21 +242,62 @@ private struct AccessoryRow: View {
                 }
             }
             .frame(height: 16)
-            Image(systemName: "cable.connector")
+            Image(systemName: deviceSymbol)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Palette.accessory.gradient)
+                .frame(width: 14)
             VStack(alignment: .leading, spacing: 0) {
-                RollingText(text: "USB-C out · \(Format.watts(output.watts)) W", distance: 6)
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                Text(output.portIndex.map { "powering a device · port index \($0)" } ?? "powering a device")
+                HStack(spacing: 0) {
+                    Text("\(output.deviceName ?? "USB-C device") · ")
+                    if isConnecting {
+                        Text("Connecting…").foregroundStyle(.secondary)
+                    } else {
+                        RollingText(text: Format.watts(output.watts) + " W", distance: 6)
+                    }
+                }
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                Text(detail)
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
+                    .monospacedDigit()
             }
             .fixedSize()
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.accessory.opacity(0.08)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Powering \(output.deviceName ?? "a USB-C device") at \(Format.watts(output.watts)) watts")
+    }
+
+    /// Just plugged in and not drawing yet: USB-PD is still negotiating.
+    private var isConnecting: Bool {
+        output.watts < 0.25 && Date().timeIntervalSince(output.connectedSince ?? .distantPast) < 6
+    }
+
+    /// "USB-C port 2 · 5.13 V × 1.65 A"
+    private var detail: String {
+        var parts: [String] = []
+        if let n = output.portNumber {
+            parts.append("USB-C port \(n)")
+        } else if let i = output.portIndex {
+            parts.append("port index \(i)")
+        }
+        if let v = output.voltage, let a = output.current {
+            parts.append("\(Format.volts(v)) × \(Format.amps(a))")
+        } else if parts.isEmpty {
+            parts.append("powered by the Mac")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private var deviceSymbol: String {
+        let name = (output.deviceName ?? "").lowercased()
+        if name.contains("iphone") { return "iphone.gen3" }
+        if name.contains("ipad") { return "ipad.gen2" }
+        if name.contains("airpods") { return "airpods" }
+        if name.contains("watch") { return "applewatch" }
+        return "cable.connector"
     }
 }

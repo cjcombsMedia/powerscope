@@ -18,10 +18,13 @@ final class PowerMonitor: ObservableObject {
 
     private let settings: AppSettings
     private var timer: Timer?
-    private var followUp: Timer?
+    private var followUps: [Timer] = []
     private var changeObserver: AnyObject?
+    private var portObserver: AnyObject?
+    private var refreshQueued = false
     private var intervalObserver: AnyCancellable?
     private var liveBattery = LiveBatteryCheck()
+    private var accessories = AccessoryTracker()
 
     init(settings: AppSettings) {
         self.settings = settings
@@ -29,7 +32,10 @@ final class PowerMonitor: ObservableObject {
 
     func start() {
         changeObserver = PowerReader.observeChanges { [weak self] in
-            MainActor.assumeIsolated { self?.powerSourceChanged() }
+            MainActor.assumeIsolated { self?.somethingChanged() }
+        }
+        portObserver = PowerReader.observePortChanges { [weak self] in
+            MainActor.assumeIsolated { self?.somethingChanged() }
         }
         intervalObserver = settings.$pollInterval.removeDuplicates().sink { [weak self] interval in
             self?.schedule(every: interval)
@@ -41,14 +47,30 @@ final class PowerMonitor: ObservableObject {
         apply(PowerReader.read())
     }
 
-    private func powerSourceChanged() {
-        refresh()
-        // Telemetry trails the plug event by a second or so. Read again once it has caught up.
-        followUp?.invalidate()
-        followUp = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+    /// A charger or device was plugged in or pulled out. One plug sends a burst of notifications
+    /// (USB-PD, USB data, power source, the device), so they're coalesced into one read right away.
+    /// A few more reads follow while USB-PD settles and the device's draw ramps up, instead of
+    /// waiting for the next poll.
+    private func somethingChanged() {
+        guard !refreshQueued else { return }
+        refreshQueued = true
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.refreshQueued = false
+                self.refresh()
+                self.followUps.forEach { $0.invalidate() }
+                self.followUps = Self.followUpDelays.map { delay in
+                    Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+                        MainActor.assumeIsolated { self?.refresh() }
+                    }
+                }
+            }
         }
     }
+
+    /// Dense at first: a device's USB connection and power draw show up within a second or two.
+    static let followUpDelays: [TimeInterval] = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0]
 
     private func schedule(every interval: TimeInterval) {
         timer?.invalidate()
@@ -61,7 +83,7 @@ final class PowerMonitor: ObservableObject {
     }
 
     private func apply(_ raw: PowerSnapshot) {
-        let new = liveBattery.combine(raw)
+        let new = accessories.stabilize(liveBattery.combine(raw))
         sampleCount += 1
         var shown = new
         let old = reading
@@ -122,6 +144,30 @@ struct LiveBatteryCheck {
             out.systemLoadW = max(0, inW - batteryW)
         }
         out.isLive = true
+        return out
+    }
+}
+
+/// Keeps the "devices the Mac is powering" rows steady while a device negotiates. A phone's USB
+/// connection can drop and return, and its draw can dip to zero, in the first seconds after it's
+/// plugged in. A row appears once there's evidence (watts or USB data), then stays, with its
+/// name, for as long as the port stays connected. Pulling the cable removes it at once.
+struct AccessoryTracker {
+    private var seen: [Int: (since: Date, name: String?)] = [:]
+
+    mutating func stabilize(_ s: PowerSnapshot) -> PowerSnapshot {
+        var out = s
+        var next: [Int: (since: Date, name: String?)] = [:]
+        out.accessoryOutputs = s.accessoryOutputs.compactMap { row in
+            let known = seen[row.id]
+            guard row.confirmed || known != nil else { return nil }
+            var row = row
+            row.deviceName = row.deviceName ?? known?.name
+            row.connectedSince = known?.since ?? s.date
+            next[row.id] = (row.connectedSince ?? s.date, row.deviceName)
+            return row
+        }
+        seen = next
         return out
     }
 }

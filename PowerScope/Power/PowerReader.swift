@@ -19,6 +19,22 @@ enum PowerReader {
         static let packClass = "AppleSmartBatteryPack"          // macOS 27+: per-pack data lives here
         static let powerSourceClass = "IOPortFeaturePowerSource" // one per power source on a port
         static let powerInClass = "IOPortFeaturePowerIn"         // one per port that can take power
+        static let portClass = "AppleHPMInterface"               // the physical ports (USB-C, MagSafe)
+        static let usbDeviceClass = "IOUSBHostDevice"
+
+        /// Entries that IOKit creates when something is plugged into a port and removes when it's
+        /// pulled out: the USB-PD link, a USB data connection, a power source offered by the partner,
+        /// and the USB device itself. (The ports' CC entries are permanent, so they don't count.)
+        static let portEventClasses = ["IOPortTransportComponentCCUSBPD", "IOPortTransportStateUSB",
+                                       "IOPortFeaturePowerSource", "IOUSBHostDevice"]
+
+        // AppleHPMInterface (port) and USB device keys
+        static let connectionActive = "ConnectionActive"
+        static let portTypeDescription = "PortTypeDescription"
+        static let portNumber = "PortNumber"
+        static let usbConnectString = "IOAccessoryUSBConnectString"   // "Device" = the Mac is USB host
+        static let usbIOPort = "UsbIOPort"                       // on the USB port a device hangs off
+        static let usbProductName = "USB Product Name"
 
         // AppleSmartBattery, top level
         static let batteryInstalled = "BatteryInstalled"
@@ -140,12 +156,24 @@ enum PowerReader {
         } else if let inW = s.incomingW, let bW = s.batteryW {
             s.systemLoadW = max(0, inW - bW)
         }
-        s.accessoryOutputs = accessoryOutputs(battery?[Registry.powerOutDetails])
-
         // Adapter and port
         if s.externalConnected != false {
             s.adapter = adapterInfo(publicAdapterDetails() ?? battery?[Registry.adapterDetails] as? [String: Any])
             s.port = activePort() ?? controllerPort(battery)
+        }
+
+        // Devices the Mac is powering. Live from the SMC's per-port sensors when it has them;
+        // otherwise PowerOutDetails, which refreshes only once a minute.
+        let connected = connectedUSBCPorts()
+        let names = usbDeviceNamesByPort()
+        let devicePorts = Set(connected.keys).subtracting(portsOfferingPower())
+            .subtracting(s.port?.kind == .usbC ? [s.port?.number].compactMap { $0 } : [])
+        s.accessoryOutputs = liveAccessoryOutputs(devicePorts: devicePorts, usbHost: connected, names: names)
+            ?? accessoryOutputs(battery?[Registry.powerOutDetails])
+        for i in s.accessoryOutputs.indices {
+            guard let index = s.accessoryOutputs[i].portIndex, connected[index] != nil else { continue }
+            s.accessoryOutputs[i].portNumber = index
+            s.accessoryOutputs[i].deviceName = names[index]
         }
 
         // Time (minutes). IOPS reports 0 or -1 when it has no estimate; fall back to the gauge's averages.
@@ -184,6 +212,34 @@ enum PowerReader {
     private enum SMCKey {
         static let dcInPower = "PDTR"      // W, power coming in from the adapter
         static let batteryPower = "SBAP"   // W, battery; sign checked at run time
+        // Per port n: "D{n}JV" volts and "D{n}JI" amps the port is supplying to a device. Index n is the
+        // same index PowerOutDetails reports as PortIndex, and matched USB-C port n on this Mac.
+        static func outVoltage(_ n: Int) -> String { "D\(n)JV" }
+        static func outCurrent(_ n: Int) -> String { "D\(n)JI" }
+        static let portIndices = 1...4
+    }
+
+    /// One row per connected USB-C port whose partner isn't offering power (so it isn't a charger
+    /// or dock), with the power going out of it, about once a second. A row is `confirmed` once
+    /// watts flow or the Mac is USB host to something there; until then the device may still be
+    /// negotiating. nil when the SMC doesn't have the per-port keys.
+    private static func liveAccessoryOutputs(devicePorts: Set<Int>, usbHost: [Int: Bool],
+                                             names: [Int: String]) -> [AccessoryOutput]? {
+        guard let smc = SMC.shared else { return nil }
+        var readings: [Int: (volts: Double, amps: Double)] = [:]
+        for n in SMCKey.portIndices {
+            if let volts = smc.float(SMCKey.outVoltage(n)), let amps = smc.float(SMCKey.outCurrent(n)) {
+                readings[n] = (volts, amps)
+            }
+        }
+        guard !readings.isEmpty else { return nil }
+        return devicePorts.sorted().map { n in
+            let r = readings[n]
+            let watts = max(0, (r?.volts ?? 0) * (r?.amps ?? 0))
+            var row = AccessoryOutput(portIndex: n, watts: watts, voltage: r?.volts, current: r?.amps)
+            row.confirmed = watts >= 0.25 || usbHost[n] == true || names[n] != nil
+            return row
+        }
     }
 
     // MARK: - Change notifications (public)
@@ -199,6 +255,30 @@ enum PowerReader {
         }, context)?.takeRetainedValue() else { return nil }
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         observer.source = source
+        return observer
+    }
+
+    /// Calls `handler` on the main run loop the moment something is plugged into or pulled out of a
+    /// port (charger, phone, drive, dock). Several calls arrive per plug; callers should coalesce.
+    static func observePortChanges(_ handler: @escaping () -> Void) -> AnyObject? {
+        guard let port = IONotificationPortCreate(kIOMainPortDefault) else { return nil }
+        let observer = PortChangeObserver(port: port, handler: handler)
+        CFRunLoopAddSource(CFRunLoopGetMain(), IONotificationPortGetRunLoopSource(port).takeUnretainedValue(), .commonModes)
+        let context = Unmanaged.passUnretained(observer).toOpaque()
+        let callback: IOServiceMatchingCallback = { context, iterator in
+            PortChangeObserver.drain(iterator)
+            guard let context else { return }
+            Unmanaged<PortChangeObserver>.fromOpaque(context).takeUnretainedValue().handler()
+        }
+        for className in Registry.portEventClasses {
+            for type in [kIOFirstPublishNotification, kIOTerminatedNotification] {
+                var iterator: io_iterator_t = 0
+                guard IOServiceAddMatchingNotification(port, type, IOServiceMatching(className), callback, context, &iterator)
+                        == KERN_SUCCESS else { continue }
+                PortChangeObserver.drain(iterator)   // arms it; entries that already exist aren't changes
+                observer.iterators.append(iterator)
+            }
+        }
         return observer
     }
 
@@ -285,6 +365,66 @@ enum PowerReader {
             guard let mW, mW >= 250 else { return nil }
             return AccessoryOutput(portIndex: int(e[Registry.outPortIndex]), watts: mW / 1000, voltage: mV.map { $0 / 1000 })
         }
+    }
+
+    /// USB-C ports with something plugged in, by port number (Port-USB-C@2 → 2), each with whether
+    /// the Mac is USB host to whatever is there (it reports "Device" as the USB connect type).
+    private static func connectedUSBCPorts() -> [Int: Bool] {
+        var ports: [Int: Bool] = [:]
+        for entry in services(matching: Registry.portClass) {
+            let p = entry.properties
+            guard bool(p[Registry.connectionActive]) == true,
+                  kind(of: string(p[Registry.portTypeDescription]) ?? "") == .usbC,
+                  let number = int(p[Registry.portNumber]) else { continue }
+            ports[number] = string(p[Registry.usbConnectString]) == "Device"
+        }
+        return ports
+    }
+
+    /// USB-C ports whose partner offers the Mac power (a charger, dock or display): those have
+    /// power-source entries under their Power In feature. A phone the Mac is charging has none.
+    private static func portsOfferingPower() -> Set<Int> {
+        Set(services(matching: Registry.powerSourceClass).compactMap { entry -> Int? in
+            let p = entry.properties
+            guard kind(of: string(p[Registry.parentPortType]) ?? "") == .usbC else { return nil }
+            return int(p[Registry.parentPortNumber]) ?? int(p[Registry.parentBuiltInPortNumber])
+        })
+    }
+
+    /// The name of the USB device plugged straight into each USB-C port. A device's parent is the
+    /// USB port it hangs off, whose UsbIOPort names the physical port. Devices behind a hub or dock
+    /// sit under the hub's ports instead, so they're left out.
+    private static func usbDeviceNamesByPort() -> [Int: String] {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching(Registry.usbDeviceClass), &iterator) == KERN_SUCCESS
+        else { return [:] }
+        defer { IOObjectRelease(iterator) }
+        var names: [Int: String] = [:]
+        var device = IOIteratorNext(iterator)
+        while device != 0 {
+            var parent: io_registry_entry_t = 0
+            if IORegistryEntryGetParentEntry(device, kIOServicePlane, &parent) == KERN_SUCCESS {
+                if let path = property(parent, Registry.usbIOPort) as? String,
+                   let number = usbCPortNumber(inPath: path), names[number] == nil,
+                   let name = string(property(device, Registry.usbProductName)) {
+                    names[number] = name
+                }
+                IOObjectRelease(parent)
+            }
+            IOObjectRelease(device)
+            device = IOIteratorNext(iterator)
+        }
+        return names
+    }
+
+    /// ".../Port-USB-C@2" → 2
+    private static func usbCPortNumber(inPath path: String) -> Int? {
+        guard let last = path.split(separator: "/").last, last.hasPrefix("Port-USB-C@") else { return nil }
+        return Int(last.dropFirst("Port-USB-C@".count))
+    }
+
+    private static func property(_ entry: io_registry_entry_t, _ key: String) -> Any? {
+        IORegistryEntryCreateCFProperty(entry, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue()
     }
 
     // MARK: - IORegistry plumbing
@@ -415,6 +555,32 @@ private final class SMC {
             self.key = key
             self.command = command
         }
+    }
+}
+
+/// Owns the IOKit notification port and its iterators. Destroying the port stops the callbacks.
+private final class PortChangeObserver {
+    let handler: () -> Void
+    var iterators: [io_iterator_t] = []
+    private let port: IONotificationPortRef
+
+    init(port: IONotificationPortRef, handler: @escaping () -> Void) {
+        self.port = port
+        self.handler = handler
+    }
+
+    /// Each notification must empty its iterator, or IOKit stops sending them.
+    static func drain(_ iterator: io_iterator_t) {
+        var entry = IOIteratorNext(iterator)
+        while entry != 0 {
+            IOObjectRelease(entry)
+            entry = IOIteratorNext(iterator)
+        }
+    }
+
+    deinit {
+        iterators.forEach { IOObjectRelease($0) }
+        IONotificationPortDestroy(port)
     }
 }
 

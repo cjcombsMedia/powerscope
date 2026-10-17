@@ -110,7 +110,7 @@ enum DebugRender {
         s.adapter = AdapterInfo(name: nil, ratedW: 8, voltage: 5, current: 1.5, isWireless: false)
         s.port = PowerPort(kind: .usbC, typeName: "USB-C", number: 1, sourceName: "Brick ID",
                            negotiatedVoltage: 5, negotiatedCurrent: 1.5, negotiatedW: 7.5)
-        s.accessoryOutputs = [AccessoryOutput(portIndex: 2, watts: 13.9, voltage: 5.1)]
+        s.accessoryOutputs = [AccessoryOutput(portIndex: 2, watts: 8.4, voltage: 5.13, current: 1.65, portNumber: 2, deviceName: "iPhone")]
         return s
     }
 

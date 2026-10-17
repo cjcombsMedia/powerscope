@@ -82,6 +82,16 @@ struct AccessoryOutput: Equatable, Identifiable {
     var portIndex: Int?
     var watts: Double
     var voltage: Double?
+    var current: Double?
+    /// The USB-C port number, when macOS reports a device connected on the port this index maps to.
+    var portNumber: Int?
+    /// The USB device's own name ("iPhone"), when it has a data connection.
+    var deviceName: String?
+    /// Clear evidence something is drawing power here: watts flowing, or a USB data connection.
+    /// A port with no evidence yet (just plugged in, still negotiating) is only shown once it has had some.
+    var confirmed = true
+    /// When PowerScope first saw this device (set by PowerMonitor).
+    var connectedSince: Date?
     var id: Int { portIndex ?? -1 }
 }
 
