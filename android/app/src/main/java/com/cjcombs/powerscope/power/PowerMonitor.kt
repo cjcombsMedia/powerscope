@@ -25,8 +25,6 @@ import kotlinx.coroutines.launch
 class PowerMonitor(context: Context, private val intervalMillis: Long = 1_000L) {
     companion object {
         const val HISTORY_WINDOW_MILLIS = 5 * 60 * 1_000L
-        /** A current that hasn't moved for this long isn't live, whatever the API says. */
-        private const val STALE_AFTER_MILLIS = 20_000L
     }
 
     private val app = context.applicationContext
@@ -47,8 +45,7 @@ class PowerMonitor(context: Context, private val intervalMillis: Long = 1_000L) 
     private var pendingStop: Job? = null
     private var startMillis = 0L
     private var startMah: Int? = null
-    private var lastCurrent: Double? = null
-    private var lastCurrentChange = 0L
+    private var peakCurrentA = 0.0
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -99,15 +96,15 @@ class PowerMonitor(context: Context, private val intervalMillis: Long = 1_000L) 
     private fun sample() {
         val raw = reader.read(telemetryMillis)
         val now = raw.timeMillis
-        if (raw.currentA != lastCurrent) {
-            lastCurrent = raw.currentA
-            lastCurrentChange = now
-        }
-        val live = raw.currentA != null &&
-            (now - lastCurrentChange < STALE_AFTER_MILLIS || _sampleCount.value < STALE_AFTER_MILLIS / intervalMillis)
+        // Live means the current sensor answers each second. A steady 0 A on a full battery is a real
+        // reading, not a stuck one, so no staleness rule here; the Mac's rule exists for Macs without
+        // live sensors at all.
+        val live = raw.currentA != null
         if (startMah == null) startMah = raw.remainingMah
         val gained = raw.remainingMah?.let { mah -> startMah?.let { mah - it } }
-        val snapshot = raw.copy(isLive = live, gainedMah = gained, watchingSinceMillis = startMillis)
+        raw.currentA?.let { peakCurrentA = maxOf(peakCurrentA, kotlin.math.abs(it)) }
+        val snapshot = raw.copy(isLive = live, gainedMah = gained, watchingSinceMillis = startMillis,
+                                peakCurrentA = peakCurrentA.takeIf { it > 0 })
         _reading.value = snapshot
         _sampleCount.value += 1
 

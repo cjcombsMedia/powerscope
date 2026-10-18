@@ -84,7 +84,7 @@ fun CardScreen(monitor: PowerMonitor) {
         FitToScreen {
             Column(
                 Modifier
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = if (tones.dark) 0.45f else 0.18f),
                             spotColor = Color.Black.copy(alpha = if (tones.dark) 0.45f else 0.18f))
                     .background(tones.card, shape)
@@ -106,9 +106,10 @@ fun CardScreen(monitor: PowerMonitor) {
                 Hero(reading, levelColor)
                 PowerFlow(reading)
                 Tiles(reading)
+                Gauges(reading)
                 ConnectionBadge(reading)
                 HealthStrip(reading)
-                Sparkline(history, PowerMonitor.HISTORY_WINDOW_MILLIS)
+                Sparkline(history, PowerMonitor.HISTORY_WINDOW_MILLIS, Modifier.weight(1f))
             }
         }
     }
@@ -235,7 +236,7 @@ private fun Hero(reading: PowerSnapshot, levelColor: Color) {
                     reading.chargeInhibited == true -> "Charging is on hold (adaptive charging). The charger runs the phone."
                     else -> "Plugged in. The charger runs the phone."
                 }
-                PowerState.FULL -> if (reading.batteryProtection == true) "The charger runs the phone. Battery protection is on."
+                PowerState.FULL -> if (reading.batteryProtection == true) "The charger runs the phone. Battery protection paused charging."
                     else "The charger runs the phone."
                 PowerState.DRAINING_ON_ADAPTER -> "The phone uses more than the charger gives. The battery covers the rest."
                 PowerState.ON_BATTERY -> reading.minutesToEmpty?.let { "About ${Format.durationPhrase(it)} left at this rate." }

@@ -138,7 +138,7 @@ fun ConnectionBadge(reading: PowerSnapshot) {
             if (reading.maxChargingV != null && reading.maxChargingA != null)
                 add("Negotiated ${Format.volts(reading.maxChargingV)} × ${Format.amps(reading.maxChargingA)}.")
             else add("Android doesn't report the charger's rating on this phone.")
-            if (reading.batteryProtection == true) add("Battery protection is on.")
+            if (reading.batteryProtection == true) add("Battery protection paused charging.")
             if (reading.powerSharing == true) add("Sharing power wirelessly to another device.")
         }.joinToString(" ")
     }

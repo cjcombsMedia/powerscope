@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -33,14 +34,14 @@ import kotlin.math.max
 
 /** The last five minutes of watts into the battery and out of it. */
 @Composable
-fun Sparkline(history: List<PowerSample>, windowMillis: Long) {
+fun Sparkline(history: List<PowerSample>, windowMillis: Long, modifier: Modifier = Modifier) {
     val tones = LocalTones.current
     val hasIn = history.any { it.inW != null }
     val hasOut = history.any { it.outW != null }
     val peak = history.flatMap { listOfNotNull(it.inW, it.outW) }.maxOrNull()
 
     Column(
-        Modifier.fillMaxWidth().tileBackground(tones).padding(horizontal = 10.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().tileBackground(tones).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -52,7 +53,8 @@ fun Sparkline(history: List<PowerSample>, windowMillis: Long) {
                 Text("peak ${Format.watts(peak)} W", style = style(9.5f, FontWeight.Medium, tones.tertiary, tabular = true))
             }
         }
-        Box(Modifier.fillMaxWidth().height(38.dp), contentAlignment = Alignment.Center) {
+        // At least the Mac's 38 pt; taller when the screen has room to spare.
+        Box(Modifier.fillMaxWidth().weight(1f).heightIn(min = 38.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) { draw(history, windowMillis, peak, tones) }
             if (history.size < 2) {
                 Text("Collecting…", style = style(10f, color = tones.tertiary))

@@ -26,6 +26,7 @@ object Palette {
     val heart = Color(0xFFFF5980)
     val ledAmber = Color(0xFFFF9E1A)
     val ledGreen = Color(0xFF40E666)
+    val heat = Color(0xFFFF453A)
     private val medium = Color(0xFFFFD60A)
     private val low = Color(0xFFFF453A)
 

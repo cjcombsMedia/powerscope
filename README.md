@@ -185,9 +185,12 @@ screenshots/
 ## Android
 
 [`android/`](android/) holds a separate Gradle project with the same card: gauge, Charger → Phone →
-Battery flow, tiles, connection badge, health strip and five-minute history. It is written from
-scratch in Kotlin and Jetpack Compose (no shared code with the Mac app, by design), targets
-Android 9 and later, and needs no permissions.
+Battery flow, tiles, connection badge, health strip and five-minute history, plus a row of four
+dials for what a phone measures directly (battery voltage, current, temperature, and Android's
+thermal headroom). It is written from scratch in Kotlin and Jetpack Compose (no shared code with
+the Mac app, by design), targets Android 9 and later, and needs no permissions. The card is designed
+at the Mac card's 360 points and scaled to fill whatever screen it's on; the history chart
+stretches to take up any slack.
 
 ```bash
 cd android
@@ -210,6 +213,9 @@ All battery access is in [`PowerReader.kt`](android/app/src/main/java/com/cjcomb
 | Remaining and estimated full mAh | `BATTERY_PROPERTY_CHARGE_COUNTER`, scaled by the charge % |
 | Time to full | `BatteryManager.computeChargeTimeRemaining()` |
 | Time left | Charge counter ÷ average current |
+| Thermal state, battery saver, headroom dial | `PowerManager.currentThermalStatus`, `isPowerSaveMode`, `getThermalHeadroom(0)` |
+| Design capacity (beside the estimated full charge) | `PowerProfile.getBatteryCapacity()` by reflection; internal, so it may be absent |
+| Fast charger, battery protection, power sharing notes | Samsung's `hv_charger`, `protection`, `power_sharing` extras, only when present |
 | Cycle count, charging policy | `EXTRA_CYCLE_COUNT`, `EXTRA_CHARGING_STATUS` (Android 14+; 0 means the phone doesn't report it) |
 | Charger volts × amps | `max_charging_voltage` / `max_charging_current` intent extras (undocumented; 0 when not reported) |
 

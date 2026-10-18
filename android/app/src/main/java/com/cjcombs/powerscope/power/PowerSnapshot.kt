@@ -73,6 +73,10 @@ data class PowerSnapshot(
     val powerSharing: Boolean? = null,
     /** PowerManager.THERMAL_STATUS_* */
     val thermalStatus: Int? = null,
+    /** PowerManager's thermal headroom forecast: 1.0 is where the phone starts throttling. */
+    val thermalHeadroom: Float? = null,
+    /** Highest battery current seen while watching, in amps; sets the current dial's range. */
+    val peakCurrentA: Double? = null,
     val batterySaver: Boolean? = null,
     /** Charge counter change since PowerScope started watching, in mAh. */
     val gainedMah: Int? = null,

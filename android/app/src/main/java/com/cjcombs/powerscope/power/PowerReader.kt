@@ -19,6 +19,10 @@ import kotlin.math.roundToInt
  * measured watts are the battery's: voltage × current.
  */
 class PowerReader(context: Context) {
+    companion object {
+        private const val HEADROOM_INTERVAL_MILLIS = 2_000L
+    }
+
     private val app = context.applicationContext
     private val manager = app.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
     private val power = app.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -107,6 +111,7 @@ class PowerReader(context: Context) {
         }
 
         val thermal = if (Build.VERSION.SDK_INT >= 29) power.currentThermalStatus else null
+        val headroom = thermalHeadroom(now)
 
         return PowerSnapshot(
             timeMillis = now,
@@ -134,6 +139,7 @@ class PowerReader(context: Context) {
             batteryProtection = protection,
             powerSharing = powerSharing,
             thermalStatus = thermal,
+            thermalHeadroom = headroom,
             batterySaver = power.isPowerSaveMode,
             isLive = currentUa != null,
             telemetryMillis = telemetryMillis,
@@ -151,6 +157,23 @@ class PowerReader(context: Context) {
         val props = listOf("CAPACITY" to 4, "CHARGE_COUNTER" to 1, "CURRENT_AVERAGE" to 3, "CURRENT_NOW" to 2, "ENERGY_COUNTER" to 5, "STATUS" to 6)
         Log.i("PowerScope", "battery properties: " + props.joinToString(", ") { (n, id) -> "$n=${manager.getLongProperty(id)}" } +
             ", chargeTimeRemainingMs=${manager.computeChargeTimeRemaining()}")
+    }
+
+    private var headroomAt = 0L
+    private var headroom: Float? = null
+
+    /**
+     * Android's forecast of how close the phone is to thermal throttling (1.0 = throttling).
+     * The platform rate-limits the call, so it's asked every few seconds and the last answer kept.
+     */
+    private fun thermalHeadroom(now: Long): Float? {
+        if (Build.VERSION.SDK_INT < 30) return null
+        if (now - headroomAt >= HEADROOM_INTERVAL_MILLIS) {
+            headroomAt = now
+            val h = power.getThermalHeadroom(0)
+            if (!h.isNaN()) headroom = h
+        }
+        return headroom
     }
 
     private fun Intent.optBoolean(key: String): Boolean? = if (hasExtra(key)) getBooleanExtra(key, false) else null
