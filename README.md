@@ -1,5 +1,13 @@
 # PowerScope
 
+Power-flow monitors with one design, built natively for each platform:
+
+- **macOS** (this folder): a menu bar app, Swift + AppKit + SwiftUI. Described below.
+- **Android** ([`android/`](android/)): the same card as a phone app, Kotlin + Jetpack Compose. See [Android](#android).
+- iOS and Windows: planned.
+
+## macOS
+
 A macOS 14+ menu bar app that shows power flowing into and out of a MacBook. The menu bar battery
 fills green, yellow or red with the charge, with a bolt while charging and a plug when it's plugged
 in but not charging. Click it and a card pours out of the icon, genie style, showing:
@@ -173,3 +181,37 @@ PowerScope/
 docs/                               STORY, STANDARDS, VALUE_RECEIPT
 screenshots/
 ```
+
+## Android
+
+[`android/`](android/) holds a separate Gradle project with the same card: gauge, Charger → Phone →
+Battery flow, tiles, connection badge, health strip and five-minute history. It is written from
+scratch in Kotlin and Jetpack Compose (no shared code with the Mac app, by design), targets
+Android 9 and later, and needs no permissions.
+
+```bash
+cd android
+./build.sh            # debug APK into app/build/outputs/apk/debug/
+./build.sh --install  # also installs it on the connected phone over adb and launches it
+```
+
+The script uses Android Studio's bundled JDK and the SDK at `~/Library/Android/sdk` unless
+`JAVA_HOME` / `ANDROID_HOME` say otherwise, and writes `local.properties` if it is missing. Or open
+`android/` in Android Studio and press Run.
+
+### Where every Android number comes from
+
+All battery access is in [`PowerReader.kt`](android/app/src/main/java/com/cjcombs/powerscope/power/PowerReader.kt).
+
+| Shown as | Source |
+|---|---|
+| Charge %, status, plug type, voltage, temperature, health label | Sticky `ACTION_BATTERY_CHANGED` extras |
+| Battery watts (the only measured watts on Android) | `BATTERY_PROPERTY_CURRENT_NOW` × voltage, once a second |
+| Remaining and estimated full mAh | `BATTERY_PROPERTY_CHARGE_COUNTER`, scaled by the charge % |
+| Time to full | `BatteryManager.computeChargeTimeRemaining()` |
+| Time left | Charge counter ÷ average current |
+| Cycle count, charging policy | `EXTRA_CYCLE_COUNT`, `EXTRA_CHARGING_STATUS` (Android 14+; 0 means the phone doesn't report it) |
+| Charger volts × amps | `max_charging_voltage` / `max_charging_current` intent extras (undocumented; 0 when not reported) |
+
+Android gives apps no charger wattage, no system draw, no port identity and no list of devices
+being charged, so those tiles say **"Not available on this phone"** rather than inventing a zero.

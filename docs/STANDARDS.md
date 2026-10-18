@@ -38,6 +38,34 @@ Checked 2026-10-16. Recheck when a new framework is added, or after 90 days (nex
 | Core Animation (`CAKeyframeAnimation`, `CASpringAnimation`) | Genie and spring animations | [Core Animation](https://developer.apple.com/documentation/quartzcore) | Doc link; not re-verified this iteration. Same approach as NetPulse. |
 | SwiftUI (`Canvas`, `TimelineView`, `contentTransition`, `onGeometryChange`) | Card UI, flow dots, sparkline | [SwiftUI](https://developer.apple.com/documentation/swiftui), [ContentTransition](https://developer.apple.com/documentation/swiftui/contenttransition) | All available on macOS 14. **Measured 2026-10-16:** `.numericText` moves every rolled digit about 1 px past its resting place and back, whatever the animation curve. Numbers use our own `RollingText` instead (same roll, plain ease, lands exactly). A `Canvas` clips anything drawn past its bounds, so glows need a margin (`.padding(-margin)`). |
 
+## Android toolchain (android/)
+
+Checked 2026-10-17. The Android app is a separate Gradle project in `android/`, built with Android Studio's SDK and JDK.
+
+| Item | In use | Current official | Source | Checked |
+|---|---|---|---|---|
+| Android Studio | 2026.2.1 (AI-262.9437.185), local | Current stable channel | [Android Studio](https://developer.android.com/studio) | 2026-10-17 |
+| Android Gradle Plugin | **9.4.1** | 9.4.0 released September 2026; 9.4.1 is the newest non-preview build in Google's Maven index. Needs Gradle ≥ 9.6, JDK ≥ 17, Build Tools ≥ 36.0.0, supports API ≤ 37 | [AGP 9.4.0 release notes](https://developer.android.com/build/releases/agp-9-4-0-release-notes), [Maven index](https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle/maven-metadata.xml) | 2026-10-17 |
+| Gradle | 9.8.1 (wrapper) | 9.8.1 was already cached on this Mac by Android Studio; above AGP's 9.6 minimum | [Gradle releases](https://gradle.org/releases/) | 2026-10-17 |
+| JDK | 25 (Android Studio's bundled JBR, `openjdk 25.0.3`) | AGP 9.x needs 17 or newer | [Java versions in Android builds](https://developer.android.com/build/jdks) | 2026-10-17 |
+| Kotlin | **2.4.21** via AGP 9's built-in Kotlin; the Compose compiler plugin pins the version | 2.4.21 released 2026-10-08 (bug-fix release); 2.5.0 planned December 2026 | [Kotlin releases](https://kotlinlang.org/docs/releases.html), [What's new 2.4.20](https://kotlinlang.org/docs/whatsnew2420.html) | 2026-10-17 |
+| Built-in Kotlin | On (AGP 9 default). `org.jetbrains.kotlin.android` is **not** applied; `kotlin { compilerOptions {} }` replaces `kotlinOptions` | Default since AGP 9.0; the opt-out flag `android.builtInKotlin` goes away in AGP 10 | [AGP 9.0 release notes](https://developer.android.com/build/releases/agp-9-0-0-release-notes), [Migrate to built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin) | 2026-10-17 |
+| Jetpack Compose BOM | **2026.09.00** → compose-ui 1.12.1, foundation 1.12.1, material3 1.4.0, material-icons 1.7.8 | Latest stable BOM. Compose 1.12 requires compileSdk 37 and AGP 9 | [Compose BOM](https://developer.android.com/develop/ui/compose/bom), [BOM mapping](https://developer.android.com/develop/ui/compose/bom/bom-mapping), [Compose setup](https://developer.android.com/develop/ui/compose/setup-compose-dependencies-and-compiler) | 2026-10-17 |
+| activity-compose | 1.13.0 | Not in the BOM; 1.13.0 is the newest stable in Google's Maven index | [Compose setup](https://developer.android.com/develop/ui/compose/setup-compose-dependencies-and-compiler) | 2026-10-17 |
+| compileSdk / targetSdk / minSdk | 37 / 36 / 28 | Android 17 is API 37 ("Cinnamon Bun"), needs AGP ≥ 9.1.1. targetSdk stays at 36, the test phone's level, until Android 17 behavior changes are reviewed. minSdk 28 for `computeChargeTimeRemaining()` | [Set up the Android 17 SDK](https://developer.android.com/about/versions/17/setup-sdk) | 2026-10-17 |
+| SDK platform / Build Tools | android-37.0 / 36.0.0, both already installed | Match AGP 9.4's defaults | SDK Manager | 2026-10-17 |
+| Test phone | Samsung Galaxy A37 (SM-A376U1), Android 16, API 36, 1080×2340 at 450 dpi (384 dp wide) | | `adb shell getprop` | 2026-10-17 |
+
+### Android battery APIs
+
+| API | Used for | Reference | Notes |
+|---|---|---|---|
+| Sticky `ACTION_BATTERY_CHANGED` extras: `EXTRA_LEVEL`/`EXTRA_SCALE`, `EXTRA_STATUS`, `EXTRA_PLUGGED`, `EXTRA_VOLTAGE` (mV), `EXTRA_TEMPERATURE` (tenths °C), `EXTRA_HEALTH`, `EXTRA_TECHNOLOGY`, `EXTRA_PRESENT` | Charge, state, plug type, voltage, temperature, health label | [BatteryManager](https://developer.android.com/reference/android/os/BatteryManager); API levels read from the installed SDK's `api-versions.xml` | Public since API 5. Android refreshes these on change, not on a clock. |
+| `EXTRA_CYCLE_COUNT`, `EXTRA_CHARGING_STATUS` (API 34) | Cycle count; adaptive / long-life charging policy | same | Public. The Galaxy A37 reports `cycle_count: 0` and `charging_status: 0`, so both show as "not reported". The policy values (`CHARGING_POLICY_*`) are hidden constants; the app treats 1 as plain charging and 2–4 as holding. |
+| `BatteryManager.getIntProperty(BATTERY_PROPERTY_CURRENT_NOW / CURRENT_AVERAGE)` (µA), `getLongProperty(BATTERY_PROPERTY_CHARGE_COUNTER)` (µAh), `computeChargeTimeRemaining()` (API 28) | Live battery watts (V × I), remaining mAh, estimated full capacity, time to full | same | Public since API 21 / 28. `Int.MIN_VALUE` / `Long.MIN_VALUE` mean unsupported. Android documents positive current as charging but some phones invert it; the app learns the sign while on battery, when the current can only be flowing out. |
+| Intent extras `max_charging_current`, `max_charging_voltage` (µA, µV) | Negotiated charger power | Not public; present in the battery service's sticky intent on many phones | **Undocumented.** The Galaxy A37 sends 0 for both, so the Charger tile says "Not available on this phone". |
+| Not available to apps: charger wattage, system power draw, which port, devices being charged, design capacity, health percentage, `/sys/class/power_supply` | The Mac card's Incoming and System tiles, port badge, accessory rows, health % | Checked on the Galaxy A37: `/sys/class/power_supply` is permission-denied even to the shell user | These tiles say "Not available on this phone" rather than showing zero. |
+
 ## External services
 
 None. No network calls, no analytics, no third-party packages.

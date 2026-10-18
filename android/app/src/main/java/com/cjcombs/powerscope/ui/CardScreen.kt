@@ -1,0 +1,312 @@
+package com.cjcombs.powerscope.ui
+
+import android.content.Intent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowCircleDown
+import androidx.compose.material.icons.rounded.ArrowCircleUp
+import androidx.compose.material.icons.rounded.Battery5Bar
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.HourglassEmpty
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Power
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.cjcombs.powerscope.power.PlugKind
+import com.cjcombs.powerscope.power.PowerMonitor
+import com.cjcombs.powerscope.power.PowerSnapshot
+import com.cjcombs.powerscope.power.PowerState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private val CardRadius = 20.dp
+
+/** The whole card, laid out like the Mac's: header, hero, flow, tiles, connection, health, history. */
+@Composable
+fun CardScreen(monitor: PowerMonitor) {
+    val tones = LocalTones.current
+    val reading by monitor.reading.collectAsState()
+    val history by monitor.history.collectAsState()
+    val sampleCount by monitor.sampleCount.collectAsState()
+    val levelColor = Palette.levelColor(reading.chargePercent ?: 100.0)
+    val shape = RoundedCornerShape(CardRadius)
+
+    Box(Modifier.fillMaxSize().background(tones.screen)) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).safeDrawingPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(
+                Modifier
+                    .widthIn(max = 400.dp)
+                    .fillMaxWidth()
+                    .shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = if (tones.dark) 0.45f else 0.18f),
+                            spotColor = Color.Black.copy(alpha = if (tones.dark) 0.45f else 0.18f))
+                    .background(tones.card, shape)
+                    // A faint wash of the charge color from behind the gauge.
+                    .drawBehind {
+                        drawRoundRect(
+                            Brush.radialGradient(
+                                listOf(levelColor.copy(alpha = if (tones.dark) 0.16f else 0.08f), Color.Transparent),
+                                center = Offset(size.width * 0.2f, size.height * 0.17f), radius = 250.dp.toPx(),
+                            ),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(CardRadius.toPx()),
+                        )
+                    }
+                    .border(0.5.dp, tones.ink(if (tones.dark) 0.14f else 0.08f), shape)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Header(reading, sampleCount)
+                Hero(reading, levelColor)
+                PowerFlow(reading)
+                Tiles(reading)
+                ConnectionBadge(reading)
+                HealthStrip(reading)
+                Sparkline(history, PowerMonitor.HISTORY_WINDOW_MILLIS)
+            }
+        }
+    }
+}
+
+// MARK: Header
+
+@Composable
+private fun Header(reading: PowerSnapshot, sampleCount: Int) {
+    val tones = LocalTones.current
+    val context = LocalContext.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        Box(
+            Modifier.size(24.dp).background(Brush.linearGradient(listOf(Palette.inflow, Palette.system)), RoundedCornerShape(7.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Bolt, null, Modifier.size(16.dp), tint = Color.White)
+        }
+        Column {
+            Text("PowerScope", style = style(13f, FontWeight.SemiBold, tones.primary))
+            val source = when (reading.externalConnected) {
+                true -> when (reading.plugKind) {
+                    PlugKind.AC -> "On wall charger"
+                    PlugKind.USB -> "On USB power"
+                    PlugKind.WIRELESS -> "On wireless charger"
+                    PlugKind.DOCK -> "On dock"
+                    null -> "On power"
+                }
+                false -> "On battery"
+                null -> "Power source unknown"
+            }
+            Text(source, style = style(11f, color = tones.secondary))
+        }
+        Spacer(Modifier.weight(1f))
+        LivePill(reading.isLive, sampleCount, reading.telemetryMillis)
+        Box(
+            Modifier
+                .size(26.dp)
+                .background(tones.ink(0.06f), CircleShape)
+                .clickable {
+                    // The gear opens Android's own battery settings: that's where this phone's charging options live.
+                    runCatching { context.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Settings, "Battery settings", Modifier.size(15.dp), tint = tones.secondary)
+        }
+    }
+}
+
+/**
+ * "LIVE" with a ring that pulses each time a reading arrives. If the current sensor stops moving,
+ * it says how old Android's last battery broadcast is instead, so a frozen number never looks live.
+ */
+@Composable
+private fun LivePill(isLive: Boolean, sampleCount: Int, telemetryMillis: Long?) {
+    val tones = LocalTones.current
+    val tint = if (isLive) Palette.charge else tones.secondary
+    val scale = remember { Animatable(0.5f) }
+    val fade = remember { Animatable(0f) }
+    LaunchedEffect(sampleCount) {
+        if (!isLive) return@LaunchedEffect
+        scale.snapTo(0.5f)
+        fade.snapTo(0.9f)
+        launch { scale.animateTo(1.7f, tween(900, easing = FastOutSlowInEasing)) }
+        fade.animateTo(0f, tween(900, easing = FastOutSlowInEasing))
+    }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(isLive) {
+        while (!isLive) {
+            now = System.currentTimeMillis()
+            delay(1_000)
+        }
+    }
+    Row(
+        Modifier.background(tint.copy(alpha = 0.13f), CircleShape).padding(start = 5.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) {
+            if (isLive) {
+                Box(Modifier.size(12.dp).scale(scale.value).alpha(fade.value).drawBehind {
+                    drawCircle(Palette.charge, style = Stroke(1.5.dp.toPx()))
+                })
+            }
+            Box(Modifier.size(6.dp).background(tint, CircleShape))
+        }
+        if (isLive) {
+            Text("LIVE", style = style(9.5f, FontWeight.Bold, Palette.charge, tracking = 0.6f))
+        } else {
+            val text = telemetryMillis?.let {
+                val age = ((now - it) / 1000).coerceAtLeast(0)
+                if (age < 60) "Updated $age s ago" else "Updated ${age / 60} min ago"
+            } ?: "Not live"
+            Text(text, style = style(10f, FontWeight.Medium, tones.secondary, tabular = true))
+        }
+    }
+}
+
+// MARK: Hero
+
+@Composable
+private fun Hero(reading: PowerSnapshot, levelColor: Color) {
+    val tones = LocalTones.current
+    val state = reading.state
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        BatteryGauge(if (reading.hasBattery) reading.chargePercent else null, levelColor, state, Modifier.size(118.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            val title = when (state) {
+                PowerState.CHARGING -> "Charging"
+                PowerState.HOLDING -> "Not Charging"
+                PowerState.FULL -> "Fully Charged"
+                PowerState.DRAINING_ON_ADAPTER -> "Draining on Charger"
+                PowerState.ON_BATTERY -> "On Battery"
+                PowerState.NO_BATTERY -> "No Battery"
+                PowerState.UNKNOWN -> "Reading…"
+            }
+            Text(title, style = style(19f, FontWeight.SemiBold, tones.primary), maxLines = 1)
+            val detail = when (state) {
+                PowerState.CHARGING -> reading.minutesToFull?.let { "Full in about ${Format.durationPhrase(it)}." }
+                    ?: "Working out the time to full."
+                PowerState.HOLDING -> if (reading.chargeInhibited == true)
+                    "Charging is on hold (adaptive or protected charging). The charger runs the phone."
+                    else "Plugged in. The charger runs the phone."
+                PowerState.FULL -> "The charger runs the phone."
+                PowerState.DRAINING_ON_ADAPTER -> "The phone uses more than the charger gives. The battery covers the rest."
+                PowerState.ON_BATTERY -> reading.minutesToEmpty?.let { "About ${Format.durationPhrase(it)} left at this rate." }
+                    ?: "Working out the time remaining."
+                PowerState.NO_BATTERY -> "This device reports no battery."
+                PowerState.UNKNOWN -> "Waiting for the first reading."
+            }
+            Text(detail, style = style(12f, color = tones.secondary, tabular = true))
+            StatePill(state)
+        }
+    }
+}
+
+@Composable
+private fun StatePill(state: PowerState) {
+    val tones = LocalTones.current
+    val (label, icon, tint) = when (state) {
+        PowerState.CHARGING -> Triple("Power in", Icons.Rounded.ArrowCircleDown, Palette.charge)
+        PowerState.HOLDING, PowerState.FULL -> Triple("On charger", Icons.Rounded.Power, Palette.inflow)
+        PowerState.DRAINING_ON_ADAPTER -> Triple("Battery assisting", Icons.Rounded.Warning, Palette.discharge)
+        PowerState.ON_BATTERY -> Triple("Power out", Icons.Rounded.ArrowCircleUp, Palette.discharge)
+        PowerState.NO_BATTERY -> Triple("Charger only", Icons.Rounded.Power, Palette.inflow)
+        PowerState.UNKNOWN -> Triple("Waiting", Icons.Rounded.MoreHoriz, tones.secondary)
+    }
+    Row(
+        Modifier.padding(top = 2.dp).background(tint.copy(alpha = 0.14f), CircleShape).padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(icon, null, Modifier.size(11.dp), tint = tint)
+        Text(label, style = style(10f, FontWeight.SemiBold, tint))
+    }
+}
+
+// MARK: Tiles
+
+@Composable
+private fun Tiles(reading: PowerSnapshot) {
+    val batW = reading.batteryW
+    val onBattery = reading.externalConnected == false
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetricTile("Incoming", Icons.Rounded.Power, Palette.inflow,
+                       if (onBattery) TileValue.Number("0.0", "W") else TileValue.Unavailable,
+                       if (onBattery) "on battery" else null)
+            MetricTile("Phone", Icons.Rounded.PhoneAndroid, Palette.system, TileValue.Unavailable)
+            val batteryIcon: ImageVector = if (batW != null && batW > PowerSnapshot.IDLE_WATTS) Icons.Rounded.BatteryChargingFull else Icons.Rounded.Battery5Bar
+            val batteryTint = if (batW != null && batW < -PowerSnapshot.IDLE_WATTS) Palette.discharge else Palette.charge
+            val (batteryValue, batteryCaption) = when {
+                !reading.hasBattery -> TileValue.Dash to "no battery"
+                batW == null -> TileValue.Unavailable to null
+                else -> TileValue.Number(Format.signedWatts(batW), "W") to
+                    (if (batW > PowerSnapshot.IDLE_WATTS) "charging" else if (batW < -PowerSnapshot.IDLE_WATTS) "discharging" else "idle")
+            }
+            MetricTile("Battery", batteryIcon, batteryTint, batteryValue, batteryCaption)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val (chargerValue, chargerCaption) = when {
+                onBattery -> TileValue.Dash to "not plugged in"
+                reading.maxChargingW == null -> TileValue.Unavailable to null
+                else -> TileValue.Number(Format.rating(Math.round(reading.maxChargingW!! * 10) / 10.0), "W") to
+                    "${Format.volts(reading.maxChargingV!!)} · ${Format.amps(reading.maxChargingA!!)}"
+            }
+            MetricTile("Charger", Icons.Rounded.Bolt, Palette.charger, chargerValue, chargerCaption)
+            fun minutes(m: Int?): TileValue = m?.let { val (v, u) = Format.duration(it); TileValue.Number(v, u) } ?: TileValue.Words("Calculating…")
+            val (timeTitle, timeValue, timeCaption) = when (reading.state) {
+                PowerState.CHARGING -> Triple("To Full", minutes(reading.minutesToFull), "until 100%")
+                PowerState.ON_BATTERY -> Triple("Remaining", minutes(reading.minutesToEmpty), "on battery")
+                PowerState.DRAINING_ON_ADAPTER -> Triple("Remaining", minutes(reading.minutesToEmpty), "at this rate")
+                PowerState.HOLDING, PowerState.FULL -> Triple("Time", TileValue.Dash, "on charger")
+                PowerState.NO_BATTERY -> Triple("Time", TileValue.Dash, "no battery")
+                PowerState.UNKNOWN -> Triple("Time", TileValue.Unavailable, null)
+            }
+            MetricTile(timeTitle, Icons.Rounded.HourglassEmpty, Palette.time, timeValue, timeCaption)
+        }
+    }
+}
