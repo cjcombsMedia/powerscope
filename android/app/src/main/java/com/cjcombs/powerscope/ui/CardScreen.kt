@@ -17,17 +17,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowCircleDown
 import androidx.compose.material.icons.rounded.ArrowCircleUp
 import androidx.compose.material.icons.rounded.Battery5Bar
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PhoneAndroid
@@ -49,6 +47,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -63,10 +62,15 @@ import com.cjcombs.powerscope.power.PowerSnapshot
 import com.cjcombs.powerscope.power.PowerState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
 
 private val CardRadius = 20.dp
 
-/** The whole card, laid out like the Mac's: header, hero, flow, tiles, connection, health, history. */
+/**
+ * The whole card, laid out like the Mac's: header, hero, flow, tiles, connection, health, history.
+ * It is designed at the Mac card's width and scaled to whatever screen it lands on.
+ */
 @Composable
 fun CardScreen(monitor: PowerMonitor) {
     val tones = LocalTones.current
@@ -76,14 +80,10 @@ fun CardScreen(monitor: PowerMonitor) {
     val levelColor = Palette.levelColor(reading.chargePercent ?: 100.0)
     val shape = RoundedCornerShape(CardRadius)
 
-    Box(Modifier.fillMaxSize().background(tones.screen)) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).safeDrawingPadding().padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+    Box(Modifier.fillMaxSize().background(tones.screen).safeDrawingPadding()) {
+        FitToScreen {
             Column(
                 Modifier
-                    .widthIn(max = 400.dp)
                     .fillMaxWidth()
                     .shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = if (tones.dark) 0.45f else 0.18f),
                             spotColor = Color.Black.copy(alpha = if (tones.dark) 0.45f else 0.18f))
@@ -95,7 +95,7 @@ fun CardScreen(monitor: PowerMonitor) {
                                 listOf(levelColor.copy(alpha = if (tones.dark) 0.16f else 0.08f), Color.Transparent),
                                 center = Offset(size.width * 0.2f, size.height * 0.17f), radius = 250.dp.toPx(),
                             ),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(CardRadius.toPx()),
+                            cornerRadius = CornerRadius(CardRadius.toPx()),
                         )
                     }
                     .border(0.5.dp, tones.ink(if (tones.dark) 0.14f else 0.08f), shape)
@@ -230,10 +230,13 @@ private fun Hero(reading: PowerSnapshot, levelColor: Color) {
             val detail = when (state) {
                 PowerState.CHARGING -> reading.minutesToFull?.let { "Full in about ${Format.durationPhrase(it)}." }
                     ?: "Working out the time to full."
-                PowerState.HOLDING -> if (reading.chargeInhibited == true)
-                    "Charging is on hold (adaptive or protected charging). The charger runs the phone."
-                    else "Plugged in. The charger runs the phone."
-                PowerState.FULL -> "The charger runs the phone."
+                PowerState.HOLDING -> when {
+                    reading.batteryProtection == true -> "Battery protection is holding the charge. The charger runs the phone."
+                    reading.chargeInhibited == true -> "Charging is on hold (adaptive charging). The charger runs the phone."
+                    else -> "Plugged in. The charger runs the phone."
+                }
+                PowerState.FULL -> if (reading.batteryProtection == true) "The charger runs the phone. Battery protection is on."
+                    else "The charger runs the phone."
                 PowerState.DRAINING_ON_ADAPTER -> "The phone uses more than the charger gives. The battery covers the rest."
                 PowerState.ON_BATTERY -> reading.minutesToEmpty?.let { "About ${Format.durationPhrase(it)} left at this rate." }
                     ?: "Working out the time remaining."
@@ -269,23 +272,37 @@ private fun StatePill(state: PowerState) {
 
 // MARK: Tiles
 
+/**
+ * The Mac's first row is adapter, system and battery watts. Android measures only the battery's,
+ * so the other two tiles carry what the phone can tell instead: charge moved since PowerScope
+ * opened, and the phone's thermal state with battery saver.
+ */
 @Composable
 private fun Tiles(reading: PowerSnapshot) {
     val batW = reading.batteryW
     val onBattery = reading.externalConnected == false
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricTile("Incoming", Icons.Rounded.Power, Palette.inflow,
-                       if (onBattery) TileValue.Number("0.0", "W") else TileValue.Unavailable,
-                       if (onBattery) "on battery" else null)
-            MetricTile("Phone", Icons.Rounded.PhoneAndroid, Palette.system, TileValue.Unavailable)
+            val since = reading.watchingSinceMillis?.let { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) }
+            MetricTile("Since open", Icons.Rounded.History, Palette.inflow,
+                       reading.gainedMah?.let { TileValue.Number(signedInt(it), "mAh") } ?: TileValue.Unavailable,
+                       since?.let { "since $it" })
+            MetricTile("Phone", Icons.Rounded.PhoneAndroid, Palette.system,
+                       reading.thermalLabel?.let { TileValue.Number(it, null) } ?: TileValue.Unavailable,
+                       when (reading.batterySaver) {
+                           true -> "heat · saver on"
+                           false -> "heat · saver off"
+                           null -> "thermal state"
+                       })
             val batteryIcon: ImageVector = if (batW != null && batW > PowerSnapshot.IDLE_WATTS) Icons.Rounded.BatteryChargingFull else Icons.Rounded.Battery5Bar
             val batteryTint = if (batW != null && batW < -PowerSnapshot.IDLE_WATTS) Palette.discharge else Palette.charge
+            val electrical = if (reading.voltageV != null && reading.currentA != null)
+                "${Format.volts(reading.voltageV)} · ${Format.amps(kotlin.math.abs(reading.currentA))}" else null
             val (batteryValue, batteryCaption) = when {
                 !reading.hasBattery -> TileValue.Dash to "no battery"
                 batW == null -> TileValue.Unavailable to null
                 else -> TileValue.Number(Format.signedWatts(batW), "W") to
-                    (if (batW > PowerSnapshot.IDLE_WATTS) "charging" else if (batW < -PowerSnapshot.IDLE_WATTS) "discharging" else "idle")
+                    (electrical ?: if (batW > PowerSnapshot.IDLE_WATTS) "charging" else if (batW < -PowerSnapshot.IDLE_WATTS) "discharging" else "idle")
             }
             MetricTile("Battery", batteryIcon, batteryTint, batteryValue, batteryCaption)
         }
@@ -309,4 +326,11 @@ private fun Tiles(reading: PowerSnapshot) {
             MetricTile(timeTitle, Icons.Rounded.HourglassEmpty, Palette.time, timeValue, timeCaption)
         }
     }
+}
+
+/** "+12", "−8", "0". */
+private fun signedInt(value: Int): String = when {
+    value > 0 -> "+$value"
+    value < 0 -> Format.MINUS + (-value)
+    else -> "0"
 }

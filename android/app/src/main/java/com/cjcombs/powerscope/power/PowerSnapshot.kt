@@ -57,9 +57,26 @@ data class PowerSnapshot(
     val maxChargingV: Double? = null,
     val maxChargingA: Double? = null,
 
+    /** Battery design capacity from the phone's power profile, when readable. */
+    val designCapacityMah: Int? = null,
+
     // Time, in minutes
     val minutesToFull: Int? = null,
     val minutesToEmpty: Int? = null,
+
+    // What else the phone says about power
+    /** A high-voltage (fast) charger is attached. Samsung's `hv_charger` extra. */
+    val fastCharger: Boolean? = null,
+    /** The maker's battery protection (charge limit) is on. Samsung's `protection` extra. */
+    val batteryProtection: Boolean? = null,
+    /** The phone is wirelessly charging something else. Samsung's `power_sharing` extra. */
+    val powerSharing: Boolean? = null,
+    /** PowerManager.THERMAL_STATUS_* */
+    val thermalStatus: Int? = null,
+    val batterySaver: Boolean? = null,
+    /** Charge counter change since PowerScope started watching, in mAh. */
+    val gainedMah: Int? = null,
+    val watchingSinceMillis: Long? = null,
 
     /** True when the current sensor answers and has moved recently. */
     val isLive: Boolean = false,
@@ -85,6 +102,28 @@ data class PowerSnapshot(
             if (status == BatteryManager.BATTERY_STATUS_CHARGING && chargeInhibited != true) return PowerState.CHARGING
             if (status == BatteryManager.BATTERY_STATUS_FULL || (chargePercent ?: 0.0) >= 100) return PowerState.FULL
             return PowerState.HOLDING
+        }
+
+    /** Full-charge estimate against design capacity, capped like the Mac does for a fresh battery. */
+    val healthPercent: Double?
+        get() {
+            val full = estimatedFullMah ?: return null
+            val design = designCapacityMah ?: return null
+            if (design <= 0 || full <= 0) return null
+            return (full.toDouble() / design * 100).coerceAtMost(100.0)
+        }
+
+    /** Android's thermal headroom in a word. */
+    val thermalLabel: String?
+        get() = when (thermalStatus) {
+            0 -> "Normal"
+            1 -> "Light"
+            2 -> "Moderate"
+            3 -> "Severe"
+            4 -> "Critical"
+            5 -> "Emergency"
+            6 -> "Shutdown"
+            else -> null
         }
 
     val maxChargingW: Double?

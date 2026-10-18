@@ -11,6 +11,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -18,7 +19,8 @@ import kotlinx.coroutines.launch
 /**
  * Polls the battery once a second while the screen is showing and keeps five minutes of history.
  * Android also broadcasts ACTION_BATTERY_CHANGED when something changes (level, plug, status),
- * and that triggers an immediate reading.
+ * and that triggers an immediate reading. After the screen goes away it keeps polling for one
+ * history window, so coming back within five minutes shows a full sparkline; then it stops.
  */
 class PowerMonitor(context: Context, private val intervalMillis: Long = 1_000L) {
     companion object {
@@ -42,6 +44,9 @@ class PowerMonitor(context: Context, private val intervalMillis: Long = 1_000L) 
 
     private var telemetryMillis: Long? = null
     private var scope: CoroutineScope? = null
+    private var pendingStop: Job? = null
+    private var startMillis = 0L
+    private var startMah: Int? = null
     private var lastCurrent: Double? = null
     private var lastCurrentChange = 0L
 
@@ -53,7 +58,11 @@ class PowerMonitor(context: Context, private val intervalMillis: Long = 1_000L) 
     }
 
     fun start() {
+        pendingStop?.cancel()
+        pendingStop = null
         if (scope != null) return
+        startMillis = System.currentTimeMillis()
+        startMah = null
         val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
         if (Build.VERSION.SDK_INT >= 33) {
             app.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -70,7 +79,18 @@ class PowerMonitor(context: Context, private val intervalMillis: Long = 1_000L) 
         }
     }
 
+    /** The screen went away: keep sampling for one history window, then stop. */
+    fun pause() {
+        val s = scope ?: return
+        pendingStop?.cancel()
+        pendingStop = s.launch {
+            delay(HISTORY_WINDOW_MILLIS)
+            stop()
+        }
+    }
+
     fun stop() {
+        pendingStop = null
         scope?.cancel()
         scope = null
         runCatching { app.unregisterReceiver(receiver) }
@@ -85,7 +105,9 @@ class PowerMonitor(context: Context, private val intervalMillis: Long = 1_000L) 
         }
         val live = raw.currentA != null &&
             (now - lastCurrentChange < STALE_AFTER_MILLIS || _sampleCount.value < STALE_AFTER_MILLIS / intervalMillis)
-        val snapshot = raw.copy(isLive = live)
+        if (startMah == null) startMah = raw.remainingMah
+        val gained = raw.remainingMah?.let { mah -> startMah?.let { mah - it } }
+        val snapshot = raw.copy(isLive = live, gainedMah = gained, watchingSinceMillis = startMillis)
         _reading.value = snapshot
         _sampleCount.value += 1
 

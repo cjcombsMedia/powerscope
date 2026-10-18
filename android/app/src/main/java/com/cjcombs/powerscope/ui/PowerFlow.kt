@@ -44,7 +44,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cjcombs.powerscope.power.PowerSnapshot
 import kotlin.math.abs
@@ -58,7 +57,8 @@ private const val DotSpacingDp = 13f
 /**
  * Charger → Phone → Battery, with dots flowing along the links. Dot speed and line weight follow
  * the watts on each link, and the battery link runs backwards when the battery is supplying power.
- * Android doesn't report the charger's watts, so that link is drawn dashed: present, not measured.
+ * Android doesn't report the charger's watts, so when plugged in that link is drawn as a steady
+ * channel with slow dots: present, not measured. Unplugged, it is a dashed trace.
  */
 @Composable
 fun PowerFlow(reading: PowerSnapshot, modifier: Modifier = Modifier) {
@@ -69,12 +69,18 @@ fun PowerFlow(reading: PowerSnapshot, modifier: Modifier = Modifier) {
 
     // Distance the dots have travelled, integrated per frame so a change of speed doesn't make them jump.
     var phase by remember { mutableFloatStateOf(0f) }
+    var chargerPhase by remember { mutableFloatStateOf(0f) }
     val speed by rememberUpdatedState(if (batteryFlowing) flowSpeed(abs(batW)) else 0f)
+    val chargerSpeed by rememberUpdatedState(if (connected) flowSpeed(0.1) else 0f)
     LaunchedEffect(Unit) {
         var last = 0L
         while (true) {
             withFrameNanos { t ->
-                if (last != 0L) phase += speed * min(0.1f, (t - last) / 1e9f)
+                if (last != 0L) {
+                    val dt = min(0.1f, (t - last) / 1e9f)
+                    phase += speed * dt
+                    chargerPhase += chargerSpeed * dt
+                }
                 last = t
             }
         }
@@ -91,9 +97,10 @@ fun PowerFlow(reading: PowerSnapshot, modifier: Modifier = Modifier) {
             val xs = floatArrayOf(inset, size.width / 2, size.width - inset)
             val y = (NodeSize / 2).toPx()
             val gap = (NodeSize / 2 + 5.dp).toPx()
-            // Charger → Phone: known only as plugged or not. The watts are never reported.
-            drawLink(Offset(xs[0] + gap, y), Offset(xs[1] - gap, y), watts = null, known = false,
-                     color = Palette.inflow, reversed = false, phase = 0f, ink = tones.primary)
+            // Charger → Phone: known only as plugged or not. The watts are never reported, so the
+            // link carries a nominal trickle when plugged in and is dashed when it isn't.
+            drawLink(Offset(xs[0] + gap, y), Offset(xs[1] - gap, y), watts = if (connected) 0.1 else null, known = connected,
+                     color = Palette.inflow, reversed = false, phase = chargerPhase, ink = tones.primary)
             drawLink(Offset(xs[1] + gap, y), Offset(xs[2] - gap, y),
                      watts = if (batteryFlowing) abs(batW) else 0.0, known = reading.batteryW != null && reading.hasBattery,
                      color = if (batW < 0) Palette.discharge else Palette.charge, reversed = batW < 0,
@@ -101,8 +108,8 @@ fun PowerFlow(reading: PowerSnapshot, modifier: Modifier = Modifier) {
         }
         Layout(content = {
             Node(Icons.Rounded.Power, Palette.inflow, connected, "Charger",
-                 if (connected) "n/a" else "unplugged")
-            Node(Icons.Rounded.PhoneAndroid, Palette.system, true, "Phone", "n/a")
+                 if (connected) "plugged in" else "unplugged")
+            Node(Icons.Rounded.PhoneAndroid, Palette.system, true, "Phone", reading.thermalLabel?.let { "$it heat" } ?: "")
             Node(batteryIcon(reading), if (batW < -PowerSnapshot.IDLE_WATTS) Palette.discharge else Palette.charge,
                  reading.hasBattery, "Battery",
                  if (!reading.hasBattery) "none" else reading.batteryW?.let { Format.signedWatts(it) + " W" } ?: "n/a")
@@ -197,5 +204,3 @@ private fun batteryIcon(reading: PowerSnapshot): ImageVector {
     }
 }
 
-@Suppress("unused")
-private val Dp.unused: Unit get() = Unit

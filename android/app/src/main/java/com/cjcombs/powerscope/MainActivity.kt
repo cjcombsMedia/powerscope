@@ -22,14 +22,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // Poll only while the card is on screen.
     override fun onStart() {
         super.onStart()
         monitor.start()
     }
 
+    // Keep the history filling for five minutes after leaving, so a quick return shows a full chart.
     override fun onStop() {
-        monitor.stop()
+        monitor.pause()
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) monitor.stop()
+        super.onDestroy()
     }
 }

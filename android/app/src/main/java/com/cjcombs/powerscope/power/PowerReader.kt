@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
+import android.os.PowerManager
+import android.util.Log
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -19,13 +21,20 @@ import kotlin.math.roundToInt
 class PowerReader(context: Context) {
     private val app = context.applicationContext
     private val manager = app.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+    private val power = app.getSystemService(Context.POWER_SERVICE) as PowerManager
     private val sign = CurrentSign()
+    /** Read once: the design capacity doesn't change. */
+    private val designCapacityMah: Int? by lazy { readDesignCapacity() }
 
     fun read(telemetryMillis: Long?): PowerSnapshot {
         val now = System.currentTimeMillis()
         val intent = app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             ?: return PowerSnapshot(timeMillis = now, hasBattery = false)
 
+        if (!dumped) {
+            dumped = true
+            dumpExtras(intent)
+        }
         val present = intent.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true)
         val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
         val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
@@ -62,6 +71,12 @@ class PowerReader(context: Context) {
             intent.getIntExtra(BatteryManager.EXTRA_CHARGING_STATUS, 0) else 0
         val inhibited: Boolean? = when (chargingStatus) { 0 -> null; 1 -> false; else -> true }
 
+        // Samsung's battery service adds its own extras. Each is null when the key is absent, so other
+        // phones simply don't show them.
+        val fastCharger = intent.optBoolean("hv_charger")
+        val protection = intent.optInt("protection")?.let { it != 0 }
+        val powerSharing = intent.optBoolean("power_sharing")
+
         // Not in the public API, but the battery service puts these in the sticky intent on many
         // phones. Zero means not reported, and the UI says so rather than showing 0 W.
         val maxUa = intent.getIntExtra("max_charging_current", 0)
@@ -91,6 +106,8 @@ class PowerReader(context: Context) {
             if (drawA != null && drawA < -0.05) minutesToEmpty = (remainingMah / 1000.0 / -drawA * 60).roundToInt()
         }
 
+        val thermal = if (Build.VERSION.SDK_INT >= 29) power.currentThermalStatus else null
+
         return PowerSnapshot(
             timeMillis = now,
             hasBattery = present,
@@ -110,12 +127,48 @@ class PowerReader(context: Context) {
             cycleCount = cycles,
             maxChargingV = maxV,
             maxChargingA = maxA,
+            designCapacityMah = designCapacityMah,
             minutesToFull = minutesToFull,
             minutesToEmpty = minutesToEmpty,
+            fastCharger = fastCharger,
+            batteryProtection = protection,
+            powerSharing = powerSharing,
+            thermalStatus = thermal,
+            batterySaver = power.isPowerSaveMode,
             isLive = currentUa != null,
             telemetryMillis = telemetryMillis,
         )
     }
+
+    private var dumped = false
+
+    /** Once per process: every extra the battery service put in the broadcast, so we know what this phone offers. */
+    @Suppress("DEPRECATION")
+    private fun dumpExtras(intent: Intent) {
+        val extras = intent.extras ?: return
+        val lines = extras.keySet().sorted().map { key -> "$key=${extras.get(key)}" }
+        Log.i("PowerScope", "battery extras (${lines.size}): " + lines.joinToString(", "))
+        val props = listOf("CAPACITY" to 4, "CHARGE_COUNTER" to 1, "CURRENT_AVERAGE" to 3, "CURRENT_NOW" to 2, "ENERGY_COUNTER" to 5, "STATUS" to 6)
+        Log.i("PowerScope", "battery properties: " + props.joinToString(", ") { (n, id) -> "$n=${manager.getLongProperty(id)}" } +
+            ", chargeTimeRemainingMs=${manager.computeChargeTimeRemaining()}")
+    }
+
+    private fun Intent.optBoolean(key: String): Boolean? = if (hasExtra(key)) getBooleanExtra(key, false) else null
+
+    private fun Intent.optInt(key: String): Int? = if (hasExtra(key)) getIntExtra(key, 0) else null
+
+    /**
+     * The battery's design capacity lives in the device's power profile, which Android keeps for
+     * its own battery statistics and doesn't expose to apps. The class is reachable by reflection on
+     * the phones tried so far; when it isn't, health simply has no percentage.
+     */
+    private fun readDesignCapacity(): Int? = runCatching {
+        val cls = Class.forName("com.android.internal.os.PowerProfile")
+        val profile = cls.getConstructor(Context::class.java).newInstance(app)
+        val mah = cls.getMethod("getBatteryCapacity").invoke(profile) as Double
+        Log.i("PowerScope", "PowerProfile battery capacity: $mah mAh")
+        mah.roundToInt().takeIf { it > 100 }
+    }.onFailure { Log.i("PowerScope", "PowerProfile not readable: $it") }.getOrNull()
 
     /** BatteryManager answers Int.MIN_VALUE for a property the phone doesn't have. */
     private fun intProperty(id: Int): Int? = manager.getIntProperty(id).takeIf { it != Int.MIN_VALUE }

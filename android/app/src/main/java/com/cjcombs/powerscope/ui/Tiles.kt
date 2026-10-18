@@ -131,12 +131,16 @@ fun ConnectionBadge(reading: PowerSnapshot) {
         reading.plugKind == PlugKind.AC -> "Wall charger"
         reading.plugKind == PlugKind.USB -> "USB port power"
         else -> reading.plugKind?.label
-    }
+    }?.let { if (reading.fastCharger == true && reading.externalConnected == true) "$it · fast charger" else it }
     val note = when {
         reading.externalConnected == false -> null
-        reading.maxChargingV != null && reading.maxChargingA != null ->
-            "Negotiated ${Format.volts(reading.maxChargingV)} × ${Format.amps(reading.maxChargingA)}"
-        else -> "Android doesn't report the charger's rating on this phone."
+        else -> buildList {
+            if (reading.maxChargingV != null && reading.maxChargingA != null)
+                add("Negotiated ${Format.volts(reading.maxChargingV)} × ${Format.amps(reading.maxChargingA)}.")
+            else add("Android doesn't report the charger's rating on this phone.")
+            if (reading.batteryProtection == true) add("Battery protection is on.")
+            if (reading.powerSharing == true) add("Sharing power wirelessly to another device.")
+        }.joinToString(" ")
     }
 
     Row(
@@ -210,10 +214,18 @@ fun HealthStrip(reading: PowerSnapshot) {
                    reading.cycleCount?.toString(), if (reading.cycleCount != null) "charge cycles" else null,
                    missing = "Not reported by this phone")
         Divider()
+        // Android's own word for health. A percentage would divide the fuel gauge's full-charge counter
+        // by the power profile's design figure, two sources that disagree by 8% on a day-old battery,
+        // so the two numbers are shown side by side instead of as a verdict.
         HealthItem(Icons.Rounded.Favorite, Palette.heart, "Health",
                    reading.healthLabel,
-                   if (reading.remainingMah != null && reading.estimatedFullMah != null)
-                       "${reading.remainingMah} / ~${reading.estimatedFullMah} mAh" else null)
+                   when {
+                       reading.estimatedFullMah != null && reading.designCapacityMah != null ->
+                           "~${reading.estimatedFullMah} / ${reading.designCapacityMah} mAh"
+                       reading.remainingMah != null && reading.estimatedFullMah != null ->
+                           "${reading.remainingMah} / ~${reading.estimatedFullMah} mAh"
+                       else -> null
+                   })
         Divider()
         HealthItem(Icons.Rounded.Thermostat, Palette.discharge, "Temp",
                    reading.temperatureC?.let { Format.celsius(it) },
