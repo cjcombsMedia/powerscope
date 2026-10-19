@@ -3,22 +3,39 @@ import AppKit
 /// The menu bar battery: an outline in the menu bar's text color, a fill in the charge color,
 /// and a bolt (charging) or plug (plugged in, not charging) knocked out of the middle.
 /// Not a template image, so the menu bar keeps the color.
+///
+/// The percentage is drawn into the same image rather than set as the button's title. AppKit places
+/// a title and an image separately, and on a 1x display with a 24 pt menu bar the two ended up 2 px
+/// apart. Here the digits are centered on the battery's body and snapped to whole pixels for each
+/// scale, so they line up on every display.
 enum BatteryGlyph {
     enum Overlay: Equatable { case none, bolt, plug }
 
     static let size = NSSize(width: 27, height: 13)
+    static let labelFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+    private static let labelGap: CGFloat = 4
+    /// The vertical center of the battery body (see `body` in `draw`).
+    private static let bodyCenterY: CGFloat = 6.5
 
-    static func image(percent: Double?, fill: NSColor, overlay: Overlay, appearance: NSAppearance) -> NSImage {
-        let image = NSImage(size: size)
+    static func image(percent: Double?, fill: NSColor, overlay: Overlay, label: String? = nil,
+                      appearance: NSAppearance) -> NSImage {
+        let textWidth = label.map { ceil(($0 as NSString).size(withAttributes: [.font: labelFont]).width) } ?? 0
+        let glyphX = label == nil ? 0 : textWidth + labelGap
+        let total = NSSize(width: glyphX + size.width, height: size.height)
+        let image = NSImage(size: total)
         for scale in [1, 2, 3] as [CGFloat] {
-            guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale),
-                                             pixelsHigh: Int(size.height * scale), bitsPerSample: 8, samplesPerPixel: 4,
+            guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(total.width * scale),
+                                             pixelsHigh: Int(total.height * scale), bitsPerSample: 8, samplesPerPixel: 4,
                                              hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
                                              bytesPerRow: 0, bitsPerPixel: 0) else { continue }
-            rep.size = size
+            rep.size = total
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
             appearance.performAsCurrentDrawingAppearance {
+                if let label { drawLabel(label) }
+                let shift = NSAffineTransform()
+                shift.translateX(by: glyphX, yBy: 0)
+                shift.concat()
                 draw(percent: percent, fill: fill, overlay: overlay)
             }
             NSGraphicsContext.restoreGraphicsState()
@@ -26,6 +43,17 @@ enum BatteryGlyph {
         }
         image.isTemplate = false
         return image
+    }
+
+    /// "85%", with the text's ink centered on the battery body. The baseline is rounded to a whole
+    /// point, which is a whole pixel at every scale, so 1x and Retina draw it in the same place.
+    /// (Rounding per scale put it 2.0 pt up at 1x but 2.5 pt at 2x.)
+    private static func drawLabel(_ label: String) {
+        let attributes: [NSAttributedString.Key: Any] = [.font: labelFont, .foregroundColor: NSColor.labelColor.withAlphaComponent(1)]
+        let ink = (label as NSString).boundingRect(with: .zero, options: [.usesDeviceMetrics], attributes: attributes)
+        let baseline = (bodyCenterY - ink.midY).rounded()
+        // draw(at:) takes the bottom of the line box, which sits `descender` below the baseline.
+        (label as NSString).draw(at: NSPoint(x: 0, y: baseline + labelFont.descender), withAttributes: attributes)
     }
 
     private static func draw(percent: Double?, fill: NSColor, overlay: Overlay) {

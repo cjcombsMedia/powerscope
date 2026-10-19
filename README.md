@@ -57,6 +57,8 @@ xcrun devicectl device install app --device <iPhone UDID> build/…/Debug-iphone
 
 - **Click** the battery: open or close the card. **Shift-click**: slow-motion genie.
 - **Escape** or a click anywhere else closes it.
+- The menu bar percentage is drawn into the battery image (not the button's title), so it lines
+  up with the battery on 1x monitors as well as Retina.
 - **LIVE** in the card's header pulses each time a reading arrives (every 2 s by default). On a Mac
   without the live power sensors it says how old the data is instead ("Updated 42 s ago").
 - **Gear** on the card, or **right-click** the battery: settings. Settings cover the refresh
