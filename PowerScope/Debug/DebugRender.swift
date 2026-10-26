@@ -190,7 +190,7 @@ enum DebugRender {
     @MainActor private static func renderGlyphs(settings: AppSettings, to url: URL) {
         let states: [(Double, BatteryGlyph.Overlay)] = [(100, .plug), (82, .bolt), (64, .none), (50, .none), (35, .bolt), (19, .plug), (8, .none)]
         let scale: CGFloat = 4
-        let cell = NSSize(width: 64, height: 24)
+        let cell = NSSize(width: 72, height: 24)
         let size = NSSize(width: cell.width * CGFloat(states.count), height: cell.height * 2)
         let image = NSImage(size: NSSize(width: size.width * scale, height: size.height * scale), flipped: false) { _ in
             for (row, name) in [NSAppearance.Name.aqua, .darkAqua].enumerated() {
@@ -199,9 +199,10 @@ enum DebugRender {
                 (row == 0 ? NSColor(white: 0.93, alpha: 1) : NSColor(white: 0.16, alpha: 1)).setFill()
                 NSRect(x: 0, y: y, width: size.width * scale, height: cell.height * scale).fill()
                 for (col, state) in states.enumerated() {
+                    // With the percentage, as the menu bar shows it by default.
                     let glyph = BatteryGlyph.image(percent: state.0, fill: settings.colors.level(for: state.0).nsColor,
-                                                   overlay: state.1, appearance: appearance)
-                    let g = BatteryGlyph.size
+                                                   overlay: state.1, label: "\(Int(state.0))%", appearance: appearance)
+                    let g = glyph.size
                     let origin = NSPoint(x: (CGFloat(col) * cell.width + (cell.width - g.width) / 2) * scale,
                                          y: y + (cell.height - g.height) / 2 * scale)
                     glyph.draw(in: NSRect(origin: origin, size: NSSize(width: g.width * scale, height: g.height * scale)))

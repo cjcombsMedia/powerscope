@@ -64,17 +64,12 @@ final class StatusItemController {
         let key = "\(percent.map { Int($0.rounded()) } ?? -1)|\(overlay)|\(level)|\(showText)|\(appearance.name.rawValue)"
         if key != lastKey || force {
             lastKey = key
-            button.image = BatteryGlyph.image(percent: percent, fill: level.nsColor, overlay: overlay, appearance: appearance)
-            if showText, let percent {
-                button.attributedTitle = NSAttributedString(string: "\(Int(percent.rounded()))%", attributes: [
-                    .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular),
-                    .baselineOffset: 0.5,
-                ])
-                button.imagePosition = .imageTrailing
-            } else {
-                button.title = ""
-                button.imagePosition = .imageOnly
-            }
+            // The percentage is part of the image, so it can't drift from the battery (see BatteryGlyph).
+            let label = showText ? percent.map { "\(Int($0.rounded()))%" } : nil
+            button.image = BatteryGlyph.image(percent: percent, fill: level.nsColor, overlay: overlay, label: label,
+                                              appearance: appearance)
+            button.title = ""
+            button.imagePosition = .imageOnly
         }
         let summary = Self.summary(r)
         button.toolTip = "PowerScope: \(summary)"

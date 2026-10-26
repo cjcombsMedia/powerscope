@@ -2,38 +2,6 @@ import AppKit
 import SwiftUI
 import ServiceManagement
 
-/// Charge-level colors, used by the menu bar glyph and the gauge.
-/// Green above `greenAbove`, red below `redBelow`, yellow from one to the other (inclusive).
-struct ChargeColors: Equatable {
-    var greenAbove: Double = 50
-    var redBelow: Double = 20
-
-    static let standard = ChargeColors()
-    static let greenRange: ClosedRange<Double> = 25...90
-    static let redRange: ClosedRange<Double> = 5...45
-    static let minimumGap: Double = 5
-
-    func level(for percent: Double) -> ChargeLevel {
-        if percent > greenAbove { return .high }
-        if percent < redBelow { return .low }
-        return .medium
-    }
-}
-
-enum ChargeLevel {
-    case high, medium, low
-
-    var nsColor: NSColor {
-        switch self {
-        case .high: .systemGreen
-        case .medium: .systemYellow
-        case .low: .systemRed
-        }
-    }
-
-    var color: Color { Color(nsColor: nsColor) }
-}
-
 enum AnimationStyle: String, CaseIterable, Identifiable {
     case genie, spring
 
@@ -130,8 +98,4 @@ final class AppSettings: ObservableObject {
         if c.greenAbove < c.redBelow + ChargeColors.minimumGap { c.greenAbove = c.redBelow + ChargeColors.minimumGap }
         colors = c
     }
-}
-
-extension Comparable {
-    func clamped(to range: ClosedRange<Self>) -> Self { min(max(self, range.lowerBound), range.upperBound) }
 }
