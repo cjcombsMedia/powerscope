@@ -7,9 +7,18 @@ import UIKit
 /// the SDK). The battery's IORegistry entry shows apps only `ExternalConnected`, and the SMC can't be
 /// opened, so live watts, voltage, current, temperature, health and cycle count aren't available.
 enum PhonePowerReader {
+    /// Once per launch: everything iOS hands us, so the card can be built from what's actually there.
+    private static var dumped = false
+
     static func read() -> PhoneReading {
         let device = UIDevice.current
         device.isBatteryMonitoringEnabled = true
+        #if DEBUG
+        if !dumped {
+            dumped = true
+            dumpSources()
+        }
+        #endif
         var r = PhoneReading()
         r.batteryState = device.batteryState
         if device.batteryLevel >= 0 { r.percent = Double(device.batteryLevel) * 100 }
@@ -21,17 +30,63 @@ enum PhonePowerReader {
                 r.percent = min(100, cur / max * 100)      // whole percent, no 5% steps
             }
             if let state = battery["Power Source State"] as? String { r.externalConnected = state == "AC Power" }
+            if bool(battery["Raw External Connected"]) == true { r.externalConnected = true }
             r.isCharging = bool(battery["Is Charging"])
             r.finishingCharge = bool(battery["Is Finishing Charge"])
             r.minutesToFull = minutes(battery["Time to Full Charge"])
             r.minutesToEmpty = minutes(battery["Time to Empty"])
         }
-        if r.externalConnected == nil {
-            r.externalConnected = r.batteryState == .charging || r.batteryState == .full
+        // UIKit reports a plug or unplug the instant it happens; the IOPowerSources snapshot can lag
+        // a poll or two behind. When UIKit is definite, it wins, so the title, the ring's spark and the
+        // flow dots all switch together at the moment of the plug. IOPowerSources fills in the rest.
+        switch device.batteryState {
+        case .charging:
+            r.externalConnected = true
+            r.isCharging = true
+        case .full:
+            r.externalConnected = true
+            r.isCharging = r.isCharging ?? false
+        case .unplugged:
+            r.externalConnected = false
+            r.isCharging = false
+        case .unknown:
+            if r.externalConnected == nil { r.externalConnected = false }
+            if r.isCharging == nil { r.isCharging = false }
+        @unknown default:
+            break
         }
-        if r.isCharging == nil { r.isCharging = r.batteryState == .charging }
         if r.externalConnected == true { r.charger = charger() }
+        #if DEBUG
+        logTransition(r)
+        #endif
         return r
+    }
+
+    #if DEBUG
+    private static var lastLogged: (Bool?, Bool?)?
+    /// One console line per plug / charge change, timestamped, for checking how fast the card reacts.
+    private static func logTransition(_ r: PhoneReading) {
+        let now = (r.externalConnected, r.isCharging)
+        guard lastLogged == nil || lastLogged! != now else { return }
+        lastLogged = now
+        print("PowerScope \(Date()) external=\(String(describing: r.externalConnected)) charging=\(String(describing: r.isCharging)) uidevice=\(UIDevice.current.batteryState.rawValue) state=\(r.state)")
+    }
+    #endif
+
+    /// Prints every power-source dictionary and the charger details, key by key.
+    private static func dumpSources() {
+        if let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+           let list = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef] {
+            for (i, source) in list.enumerated() {
+                let d = IOPSGetPowerSourceDescription(blob, source)?.takeUnretainedValue() as? [String: Any] ?? [:]
+                for key in d.keys.sorted() { print("PowerScopeProbe source[\(i)] \(key) = \(d[key] ?? "nil")") }
+            }
+        } else {
+            print("PowerScopeProbe no power sources list")
+        }
+        let adapter = IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any] ?? [:]
+        for key in adapter.keys.sorted() { print("PowerScopeProbe adapter \(key) = \(adapter[key] ?? "nil")") }
+        print("PowerScopeProbe uidevice level=\(UIDevice.current.batteryLevel) state=\(UIDevice.current.batteryState.rawValue) lowPower=\(ProcessInfo.processInfo.isLowPowerModeEnabled) thermal=\(ProcessInfo.processInfo.thermalState.rawValue)")
     }
 
     private static func internalBattery() -> [String: Any]? {
@@ -55,6 +110,9 @@ enum PhonePowerReader {
         c.wireless = bool(d["IsWireless"])
         c.name = text(d["Name"]) ?? text(d["Manufacturer"])
         c.kind = text(d["Description"])
+        // The input current limit iOS set for this charger, in mA. Not in any header; seen on the device.
+        c.inputLimitAmps = positive(number(d["PMUConfiguration"])).map { $0 / 1000 }
+        c.powerTier = number(d["AdapterPowerTier"]).map { Int($0) }
         if let menu = d["UsbHvcMenu"] as? [[String: Any]] {
             c.options = menu.compactMap { o in
                 guard let v = number(o["MaxVoltage"]), let a = number(o["MaxCurrent"]) else { return nil }
@@ -120,6 +178,8 @@ struct Charger: Equatable {
     var wireless: Bool?
     var name: String?
     var kind: String?             // iOS's own description, e.g. "pd charger"
+    var inputLimitAmps: Double?   // what iOS lets the phone draw from it
+    var powerTier: Int?           // iOS's undocumented charger tier
     var options: [ChargerOption] = []
 }
 

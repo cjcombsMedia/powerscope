@@ -38,7 +38,7 @@ struct PhoneView: View {
                 .tileBackground(radius: 20)
                 tiles
                 HistoryCard(history: monitor.history, color: level.color)
-                privateSection
+                footnote
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
@@ -146,7 +146,10 @@ struct PhoneView: View {
     private var chargerCaption: String? {
         guard r.externalConnected == true else { return "not plugged in" }
         guard let v = r.charger?.volts, let a = r.charger?.amps else { return "rated" }
-        return "\(Format.volts(v)) · \(Format.amps(a))"
+        var caption = "\(Format.volts(v)) · \(Format.amps(a))"
+        // iOS caps what the phone draws; say so when the cap is below the charger's current.
+        if let limit = r.charger?.inputLimitAmps, limit < a - 0.01 { caption += " · limit \(Format.amps(limit))" }
+        return caption
     }
 
     private var connectionValue: TileValue {
@@ -204,29 +207,17 @@ struct PhoneView: View {
         }
     }
 
-    // MARK: What iOS keeps private
+    // MARK: Footnote
 
-    private var privateSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("IOS KEEPS THESE PRIVATE")
-                .font(.system(size: 10, weight: .semibold))
-                .tracking(0.5)
-                .foregroundStyle(.secondary)
-                .padding(.leading, 4)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                MetricTile(title: "Live Watts", symbol: "bolt.horizontal.fill", tint: Palette.inflow, value: .unavailable)
-                MetricTile(title: "Battery Health", symbol: "heart.fill", tint: Color(red: 1, green: 0.35, blue: 0.5), value: .unavailable)
-                MetricTile(title: "Temperature", symbol: "thermometer.medium", tint: Palette.discharge, value: .unavailable)
-                MetricTile(title: "Cycle Count", symbol: "arrow.triangle.2.circlepath", tint: Palette.system, value: .unavailable)
-            }
-            Text("iOS doesn't let apps read the battery's sensors. Battery health and cycle count are in Settings › Battery. On the Mac, PowerScope shows all of these.")
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 4)
-        }
-        .padding(.top, 4)
-        .padding(.bottom, 12)
+    /// What this card leaves out, in one line. iOS doesn't let apps read the battery's sensors, so
+    /// live watts, voltage, temperature, health and cycle count have no tiles here.
+    private var footnote: some View {
+        Text("Battery health and cycle count live in Settings › Battery. iOS doesn't share live watts or temperature with apps.")
+            .font(.system(size: 11))
+            .foregroundStyle(.tertiary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 4)
+            .padding(.bottom, 12)
     }
 
     private var background: some View {
@@ -269,6 +260,9 @@ private struct PhoneFlowView: View {
         let y = size.height / 2
         path.move(to: CGPoint(x: 0, y: y))
         path.addLine(to: CGPoint(x: size.width, y: y))
+        #if DEBUG
+        if phase.noteFlowing(flowing) { print("PowerScope \(now) flow dots \(flowing ? "started" : "stopped")") }
+        #endif
         guard flowing else {
             ctx.stroke(path, with: .color(.primary.opacity(0.14)),
                        style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: connected ? [] : [3, 4]))
@@ -324,6 +318,13 @@ private struct PhoneFlowView: View {
 private final class FlowClock {
     private var travelled: CGFloat = 0
     private var last: Date?
+    private var wasFlowing: Bool?
+
+    /// True on the first frame after the flow starts or stops.
+    func noteFlowing(_ flowing: Bool) -> Bool {
+        defer { wasFlowing = flowing }
+        return wasFlowing != flowing
+    }
 
     func advance(to now: Date, speed: CGFloat) -> CGFloat {
         let dt = CGFloat(min(0.1, max(0, now.timeIntervalSince(last ?? now))))

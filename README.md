@@ -40,8 +40,9 @@ spec; run `xcodegen generate` if you add files.
 `PowerScopeiOS` is the same idea for the iPhone itself, in the same style: the gauge, a Charger →
 iPhone flow, and tiles for the charger (rated W, V × A), wired or wireless, time to full or
 remaining, Low Power Mode and heat. It also has a chart of charge over the session and a measured
-charge rate in %/hr. It updates the moment you plug in or unplug (UIDevice notifications) and every
-2 s while it's open. It records only while it's open.
+charge rate in %/hr. It updates the moment you plug in or unplug (UIDevice notifications, which
+take precedence over the slower IOPowerSources snapshot so the title, ring spark and flow dots
+switch together) and every 2 s while it's open. It records only while it's open.
 
 iOS shows apps much less than macOS. A probe app on an iPhone 16 Pro (iOS 27) found:
 
@@ -50,7 +51,8 @@ iOS shows apps much less than macOS. A probe app on an iPhone 16 Pro (iOS 27) fo
 | Battery %, charging / full / on battery, time to full and empty | Available: `UIDevice`, plus IOPowerSources' battery dictionary (exported by IOKit on iOS, header not in the SDK, so `PowerScopeiOS/PowerSources.h` declares it) |
 | Charger watts, voltage, current, wired or wireless, USB-PD voltages | Available: `IOPSCopyExternalPowerAdapterDetails` (`Watts`, `AdapterVoltage`, `Current`, `IsWireless`, `UsbHvcMenu`) |
 | Low Power Mode, thermal state | Available: `ProcessInfo` |
-| Live watts, voltage, current, temperature, health, cycle count | **Not available**: the battery's IORegistry entry shows apps only `ExternalConnected`, and the SMC can't be opened. The app says so. |
+| Input current limit iOS set for the charger (`PMUConfiguration`), raw plug state | Available, undocumented; shown as "limit N A" when it's below the charger's current |
+| Live watts, voltage, current, temperature, health, cycle count | **Not available**: the battery's IORegistry entry shows apps only `ExternalConnected`, and the SMC can't be opened. The iPhone card leaves these out (one footnote points at Settings › Battery) rather than showing empty tiles. |
 
 The shared files (`PowerSnapshot`, `Format`, `Palette`, `RollingText`, `BatteryGauge`, `Tiles`) are
 compiled into both apps. The iPhone app is signed with team `HUYKA6BQUX` and installs to a connected
