@@ -17,20 +17,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var monitor = PowerMonitor(settings: settings)
     private var statusItem: StatusItemController!
     private var panel: PanelController!
-    private var activity: NSObjectProtocol?
+    private var power: PowerCoordinator!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
         if DebugRender.runIfRequested(settings: settings) { return }
         #endif
 
-        // Keeps the poll cadence honest (no App Nap timer throttling) without blocking sleep.
-        activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep],
-                                                         reason: "Sampling battery telemetry")
+        // No standing activity assertion: the panel takes one only while it's on screen.
         statusItem = StatusItemController(monitor: monitor, settings: settings)
         panel = PanelController(monitor: monitor, settings: settings) { [weak self] in self?.statusItem.frame() }
         statusItem.onClick = { [weak self] slow in self?.panel.toggle(slow: slow) }
         statusItem.onRightClick = { [weak self] in self?.showMenu() }
+        power = PowerCoordinator(monitor: monitor) { [weak self] in self?.panel.hide() }
         monitor.start()
 
         if CommandLine.arguments.contains("--open") {

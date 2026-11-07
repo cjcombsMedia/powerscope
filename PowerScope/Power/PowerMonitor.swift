@@ -2,10 +2,17 @@ import Foundation
 import Combine
 
 /// Keeps the current reading fresh: an IOPS notification for plug/unplug and state changes,
-/// plus a poll of the battery's IORegistry entry (every 2 s by default) for live telemetry.
+/// plus a poll of the battery's IORegistry entry and the SMC for live telemetry.
+///
+/// The poll runs at the user's interval (2 s by default) only while the card is on screen. With the
+/// card closed the menu bar needs just the percent and the plug state, which the IOPS notification
+/// delivers on change, so the poll drops to once every 30 s. Low Power Mode or a hot Mac halves the
+/// cadence again, and `pause()` stops everything for sleep.
 @MainActor
 final class PowerMonitor: ObservableObject {
     static let historyWindow: TimeInterval = 300
+    /// Poll while the card is closed: just enough for a coarse five-minute history.
+    static let hiddenInterval: TimeInterval = 30
     /// Weight of a new reading in the displayed watts. Telemetry is noisy; this keeps numbers calm.
     static let smoothing = 0.5
 
@@ -25,6 +32,9 @@ final class PowerMonitor: ObservableObject {
     private var intervalObserver: AnyCancellable?
     private var liveBattery = LiveBatteryCheck()
     private var accessories = AccessoryTracker()
+    private var panelVisible = false
+    private var paused = false
+    private var currentInterval: TimeInterval = 0
 
     init(settings: AppSettings) {
         self.settings = settings
@@ -37,10 +47,48 @@ final class PowerMonitor: ObservableObject {
         portObserver = PowerReader.observePortChanges { [weak self] in
             MainActor.assumeIsolated { self?.somethingChanged() }
         }
-        intervalObserver = settings.$pollInterval.removeDuplicates().sink { [weak self] interval in
-            self?.schedule(every: interval)
+        intervalObserver = settings.$pollInterval.removeDuplicates().sink { [weak self] _ in
+            self?.reconsiderCadence()
         }
         refresh()
+    }
+
+    /// The card is on screen (live numbers wanted) or closed (menu bar only).
+    func setPanelVisible(_ visible: Bool) {
+        guard panelVisible != visible else { return }
+        panelVisible = visible
+        if visible, !paused { refresh() }
+        reconsiderCadence()
+    }
+
+    /// Sleep, screen off or session switched out: no timers, no reads, until `resume()`.
+    func pause() {
+        paused = true
+        timer?.invalidate()
+        timer = nil
+        currentInterval = 0
+        followUps.forEach { $0.invalidate() }
+        followUps = []
+    }
+
+    func resume() {
+        guard paused else { return }
+        paused = false
+        refresh()
+        reconsiderCadence()
+    }
+
+    /// Picks the poll interval for the current state and reschedules only if it changed.
+    func reconsiderCadence() {
+        guard !paused else { return }
+        var interval = panelVisible ? settings.pollInterval : Self.hiddenInterval
+        let info = ProcessInfo.processInfo
+        if info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical {
+            interval *= 2
+        }
+        guard interval != currentInterval else { return }
+        currentInterval = interval
+        schedule(every: interval)
     }
 
     func refresh() {
@@ -52,7 +100,7 @@ final class PowerMonitor: ObservableObject {
     /// A few more reads follow while USB-PD settles and the device's draw ramps up, instead of
     /// waiting for the next poll.
     private func somethingChanged() {
-        guard !refreshQueued else { return }
+        guard !refreshQueued, !paused else { return }
         refreshQueued = true
         DispatchQueue.main.async { [weak self] in
             MainActor.assumeIsolated {
@@ -60,10 +108,14 @@ final class PowerMonitor: ObservableObject {
                 self.refreshQueued = false
                 self.refresh()
                 self.followUps.forEach { $0.invalidate() }
-                self.followUps = Self.followUpDelays.map { delay in
-                    Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+                // The settle-down reads matter for the card's accessory rows; the menu bar can wait.
+                let delays = self.panelVisible ? Self.followUpDelays : [Self.followUpDelays.last!]
+                self.followUps = delays.map { delay in
+                    let t = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
                         MainActor.assumeIsolated { self?.refresh() }
                     }
+                    t.tolerance = delay * 0.2
+                    return t
                 }
             }
         }
@@ -77,7 +129,8 @@ final class PowerMonitor: ObservableObject {
         let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
-        timer.tolerance = interval * 0.1
+        // Generous tolerance lets the system batch this wake with others.
+        timer.tolerance = max(0.2, interval * 0.25)
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }

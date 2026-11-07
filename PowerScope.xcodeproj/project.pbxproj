@@ -32,6 +32,7 @@
 		B48C637B4BCBAFA4BD6F288C /* PhoneMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A7705E8E5B7F0D514DD5F07 /* PhoneMonitor.swift */; };
 		B73B8565CEAF9961B9A57800 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE1E09016B2CE6B2E8D72661 /* App.swift */; };
 		CC04F0542580AE836D113657 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53B1A14C62E5215DCC5D31DF /* Settings.swift */; };
+		DF53ECE309CD98B894740E1A /* PowerCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE330FD2736B93A89C40C268 /* PowerCoordinator.swift */; };
 		E36707D32134468191F696C9 /* StatusItemController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D711A039857E4760034B0FA /* StatusItemController.swift */; };
 		E4F70392A02A0DEEADF77DF6 /* CardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5B17B842F1BB77A56D7B26C /* CardView.swift */; };
 		E97C0C006AC15989F5112D3F /* Tiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3025AB73FF8051935CB519F5 /* Tiles.swift */; };
@@ -60,6 +61,7 @@
 		97F51725FB97EC5CA2963BB6 /* PhonePowerReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePowerReader.swift; sourceTree = "<group>"; };
 		BA9EA1B641F2B23ED3DCF5C2 /* PowerScopeiOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PowerScopeiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BE1E09016B2CE6B2E8D72661 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		CE330FD2736B93A89C40C268 /* PowerCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerCoordinator.swift; sourceTree = "<group>"; };
 		D051A584C8FA5D172FE2CE6F /* Format.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Format.swift; sourceTree = "<group>"; };
 		D3D4A075E21453E4E497D357 /* SparklineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SparklineView.swift; sourceTree = "<group>"; };
 		D5452072EE9D2E565E906DC8 /* PowerMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerMonitor.swift; sourceTree = "<group>"; };
@@ -186,6 +188,7 @@
 		F7D60C3F986BB546B69E5C51 /* Power */ = {
 			isa = PBXGroup;
 			children = (
+				CE330FD2736B93A89C40C268 /* PowerCoordinator.swift */,
 				D5452072EE9D2E565E906DC8 /* PowerMonitor.swift */,
 				0590183659CDEE3CD159F65B /* PowerReader.swift */,
 				0B17A960853749116C79683D /* PowerSnapshot.swift */,
@@ -320,6 +323,7 @@
 				6055C7DD1D29A1BA5A5D9AFE /* Genie.swift in Sources */,
 				10A594A2581FF11F00742A3B /* Palette.swift in Sources */,
 				59F90513A0F9198F32C3BF40 /* PanelController.swift in Sources */,
+				DF53ECE309CD98B894740E1A /* PowerCoordinator.swift in Sources */,
 				8AC07084E546AE1239A09AAD /* PowerFlowView.swift in Sources */,
 				FD0A2A200142B370F8AE10D7 /* PowerMonitor.swift in Sources */,
 				14135A6FEE1A1388F6246E86 /* PowerReader.swift in Sources */,

@@ -108,6 +108,9 @@ final class PanelController {
     private var clickMonitor: Any?
     private var keyMonitor: Any?
     private var outsideDismissAt = Date.distantPast
+    /// Held only while the card is on screen: keeps the live poll from being App Nap-throttled
+    /// while someone is watching it, and never blocks idle sleep. Released on dismiss and on pause.
+    private var activity: NSObjectProtocol?
 
     init(monitor: PowerMonitor, settings: AppSettings, statusItemFrame: @escaping () -> NSRect?) {
         self.monitor = monitor
@@ -157,7 +160,11 @@ final class PanelController {
         model.showSettings = openToSettings
         model.revealed = false
         openToSettings = false
-        monitor.refresh()
+        if activity == nil {
+            activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep],
+                                                             reason: "Showing live power readings")
+        }
+        monitor.setPanelVisible(true)
 
         let host = PanelHostingView(rootView: CardView(
             monitor: monitor, settings: settings, model: model,
@@ -187,6 +194,9 @@ final class PanelController {
     private func dismiss() {
         onScreen = false
         animating = true
+        if let activity { ProcessInfo.processInfo.endActivity(activity) }
+        activity = nil
+        monitor.setPanelVisible(false)
         let frame = panel.frame
         guard let image = Self.snapshot(monitor: monitor, settings: settings, model: model, frame: frame) else {
             panel.orderOut(nil)

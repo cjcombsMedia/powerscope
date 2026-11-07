@@ -13,6 +13,10 @@ final class StatusItemController {
     private var subscriptions = Set<AnyCancellable>()
     private var appearanceObservation: NSKeyValueObservation?
     private var lastKey: String?
+    private var lastSummary: String?
+    /// Rendered glyphs by their key. A handful of states repeat all day; drawing one costs three
+    /// bitmap passes, so each is drawn once.
+    private var glyphCache: [String: NSImage] = [:]
 
     init(monitor: PowerMonitor, settings: AppSettings) {
         self.monitor = monitor
@@ -28,8 +32,12 @@ final class StatusItemController {
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.render() } }
         }.store(in: &subscriptions)
         // The menu bar flips between light and dark with the wallpaper, independent of the app.
+        // AppKit also posts this whenever the button lays out, including right after its image is
+        // set. Rendering with `force` here fed a new image back in, which posted it again: a loop
+        // that held one core at 98%. The key below includes the appearance, so a plain render
+        // redraws exactly when the appearance has really changed.
         appearanceObservation = button.observe(\.effectiveAppearance) { [weak self] _, _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.render(force: true) } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.render() } }
         }
     }
 
@@ -64,16 +72,29 @@ final class StatusItemController {
         let key = "\(percent.map { Int($0.rounded()) } ?? -1)|\(overlay)|\(level)|\(showText)|\(appearance.name.rawValue)"
         if key != lastKey || force {
             lastKey = key
-            // The percentage is part of the image, so it can't drift from the battery (see BatteryGlyph).
-            let label = showText ? percent.map { "\(Int($0.rounded()))%" } : nil
-            button.image = BatteryGlyph.image(percent: percent, fill: level.nsColor, overlay: overlay, label: label,
-                                              appearance: appearance)
+            if force { glyphCache[key] = nil }
+            let image: NSImage
+            if let cached = glyphCache[key] {
+                image = cached
+            } else {
+                // The percentage is part of the image, so it can't drift from the battery (see BatteryGlyph).
+                let label = showText ? percent.map { "\(Int($0.rounded()))%" } : nil
+                image = BatteryGlyph.image(percent: percent, fill: level.nsColor, overlay: overlay, label: label,
+                                           appearance: appearance)
+                if glyphCache.count >= 64 { glyphCache.removeAll() }
+                glyphCache[key] = image
+            }
+            button.image = image
             button.title = ""
             button.imagePosition = .imageOnly
         }
-        let summary = Self.summary(r)
-        button.toolTip = "PowerScope: \(summary)"
-        button.setAccessibilityLabel("Battery \(percent.map { "\(Int($0.rounded())) percent" } ?? "unknown"), \(summary)")
+        // Tooltip and accessibility only when their text changes; each set is an AppKit update.
+        let summary = "Battery \(percent.map { "\(Int($0.rounded())) percent" } ?? "unknown"), \(Self.summary(r))"
+        if summary != lastSummary {
+            lastSummary = summary
+            button.toolTip = "PowerScope: \(Self.summary(r))"
+            button.setAccessibilityLabel(summary)
+        }
     }
 
     static func summary(_ r: PowerSnapshot) -> String {
