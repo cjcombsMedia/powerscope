@@ -6,6 +6,11 @@ import Combine
 final class StatusItemController {
     var onClick: ((_ slowMotion: Bool) -> Void)?
     var onRightClick: (() -> Void)?
+    /// Set by PowerCoordinator while the screens are off or the Mac is asleep: no drawing.
+    /// Anything that arrives meanwhile is drawn once on resume.
+    var isPaused = false {
+        didSet { if !isPaused, needsRender { render() } }
+    }
 
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let monitor: PowerMonitor
@@ -14,6 +19,7 @@ final class StatusItemController {
     private var appearanceObservation: NSKeyValueObservation?
     private var lastKey: String?
     private var lastSummary: String?
+    private var needsRender = false
     /// Rendered glyphs by their key. A handful of states repeat all day; drawing one costs three
     /// bitmap passes, so each is drawn once.
     private var glyphCache: [String: NSImage] = [:]
@@ -32,10 +38,9 @@ final class StatusItemController {
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.render() } }
         }.store(in: &subscriptions)
         // The menu bar flips between light and dark with the wallpaper, independent of the app.
-        // AppKit also posts this whenever the button lays out, including right after its image is
-        // set. Rendering with `force` here fed a new image back in, which posted it again: a loop
-        // that held one core at 98%. The key below includes the appearance, so a plain render
-        // redraws exactly when the appearance has really changed.
+        // No forced redraw here: setting the image makes the button report its appearance again,
+        // so forcing looped forever (~95% CPU at idle). The redraw key includes the appearance,
+        // so a real light/dark change still redraws.
         appearanceObservation = button.observe(\.effectiveAppearance) { [weak self] _, _ in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.render() } }
         }
@@ -55,7 +60,12 @@ final class StatusItemController {
         statusItem.menu = nil
     }
 
-    private func render(_ reading: PowerSnapshot? = nil, force: Bool = false) {
+    private func render(_ reading: PowerSnapshot? = nil) {
+        guard !isPaused else {
+            needsRender = true
+            return
+        }
+        needsRender = false
         guard let button = statusItem.button else { return }
         let r = reading ?? monitor.reading
         let percent = r.hasBattery ? r.chargePercent : nil
@@ -70,9 +80,8 @@ final class StatusItemController {
 
         // Skip redrawing when nothing visible changed (most polls).
         let key = "\(percent.map { Int($0.rounded()) } ?? -1)|\(overlay)|\(level)|\(showText)|\(appearance.name.rawValue)"
-        if key != lastKey || force {
+        if key != lastKey {
             lastKey = key
-            if force { glyphCache[key] = nil }
             let image: NSImage
             if let cached = glyphCache[key] {
                 image = cached
@@ -88,12 +97,12 @@ final class StatusItemController {
             button.title = ""
             button.imagePosition = .imageOnly
         }
-        // Tooltip and accessibility only when their text changes; each set is an AppKit update.
-        let summary = "Battery \(percent.map { "\(Int($0.rounded())) percent" } ?? "unknown"), \(Self.summary(r))"
-        if summary != lastSummary {
-            lastSummary = summary
-            button.toolTip = "PowerScope: \(Self.summary(r))"
-            button.setAccessibilityLabel(summary)
+        let summary = Self.summary(r)
+        let spoken = "Battery \(percent.map { "\(Int($0.rounded())) percent" } ?? "unknown"), \(summary)"
+        if spoken != lastSummary {
+            lastSummary = spoken
+            button.toolTip = "PowerScope: \(summary)"
+            button.setAccessibilityLabel(spoken)
         }
     }
 

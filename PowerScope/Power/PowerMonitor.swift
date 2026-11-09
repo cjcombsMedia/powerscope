@@ -4,17 +4,19 @@ import Combine
 /// Keeps the current reading fresh: an IOPS notification for plug/unplug and state changes,
 /// plus a poll of the battery's IORegistry entry and the SMC for live telemetry.
 ///
-/// The poll runs at the user's interval (2 s by default) only while the card is on screen. With the
-/// card closed the menu bar needs just the percent and the plug state, which the IOPS notification
-/// delivers on change, so the poll drops to once every 30 s. Low Power Mode or a hot Mac halves the
-/// cadence again, and `pause()` stops everything for sleep.
+/// PowerCoordinator decides how often (`apply(_:constrained:)`): the interval from Settings while
+/// the card is open, every 10 s for the menu bar alone, and nothing at all while the screens are
+/// off or the Mac is asleep.
 @MainActor
 final class PowerMonitor: ObservableObject {
     static let historyWindow: TimeInterval = 300
-    /// Poll while the card is closed: just enough for a coarse five-minute history.
-    static let hiddenInterval: TimeInterval = 30
     /// Weight of a new reading in the displayed watts. Telemetry is noisy; this keeps numbers calm.
     static let smoothing = 0.5
+    /// Card closed: the menu bar's percentage and overlay don't need more than this.
+    static let menuBarInterval: TimeInterval = 10
+    /// Too hot, or Low Power Mode: the slowest each phase will go.
+    static let constrainedMenuBarInterval: TimeInterval = 60
+    static let constrainedCardInterval: TimeInterval = 5
 
     /// What the UI shows: the latest reading with its watts smoothed.
     @Published private(set) var reading = PowerSnapshot.empty
@@ -22,11 +24,14 @@ final class PowerMonitor: ObservableObject {
     @Published private(set) var history: [PowerSample] = []
     /// Goes up by one per reading, so the UI can show each one arrive.
     @Published private(set) var sampleCount = 0
-    /// Which apps are using the most power. Samples only while the card is on screen.
+    /// Which apps are using the most power. Samples only in the `.card` phase.
     let energy = EnergyMeter()
 
     private let settings: AppSettings
+    private var phase: PowerPhase = .hidden
+    private var constrained = false
     private var timer: Timer?
+    private var timerInterval: TimeInterval?
     private var followUps: [Timer] = []
     private var changeObserver: AnyObject?
     private var portObserver: AnyObject?
@@ -34,70 +39,86 @@ final class PowerMonitor: ObservableObject {
     private var intervalObserver: AnyCancellable?
     private var liveBattery = LiveBatteryCheck()
     private var accessories = AccessoryTracker()
-    private var panelVisible = false
-    private var paused = false
-    private var currentInterval: TimeInterval = 0
+    /// Set when the Mac goes to sleep; the next resume starts the battery check and device rows over.
+    private var resetOnResume = false
+    /// The next reading is shown as is, not eased from one taken before a pause.
+    private var freshStart = true
 
     init(settings: AppSettings) {
         self.settings = settings
-    }
-
-    func start() {
-        changeObserver = PowerReader.observeChanges { [weak self] in
-            MainActor.assumeIsolated { self?.somethingChanged() }
+        intervalObserver = settings.$pollInterval.removeDuplicates().dropFirst().sink { [weak self] _ in
+            // Published fires before the property changes; reschedule once it has.
+            DispatchQueue.main.async { MainActor.assumeIsolated { _ = self?.reschedule() } }
         }
-        portObserver = PowerReader.observePortChanges { [weak self] in
-            MainActor.assumeIsolated { self?.somethingChanged() }
+    }
+
+    /// Called only by PowerCoordinator. Returns false if a notification source couldn't be set up.
+    @discardableResult
+    func apply(_ newPhase: PowerPhase, constrained: Bool) -> Bool {
+        let from = phase
+        phase = newPhase
+        self.constrained = constrained
+        if newPhase == .card { energy.start() } else { energy.stop() }
+
+        guard newPhase >= .menuBar else {
+            if from >= .menuBar {
+                stopAll()
+                PowerCoordinator.log.notice(
+                    "monitor stopped: poll, follow-ups, IOPS source, port notifications, SMC (\(self.sampleCount, privacy: .public) readings so far)")
+            }
+            if newPhase == .asleep { resetOnResume = true }
+            return true
         }
-        intervalObserver = settings.$pollInterval.removeDuplicates().sink { [weak self] _ in
-            self?.reconsiderCadence()
+
+        var cleared = ""
+        if from <= .hidden, sampleCount > 0 {
+            // Back from a pause of unknown length: what was learned before may no longer hold.
+            if resetOnResume {
+                liveBattery = LiveBatteryCheck()
+                accessories = AccessoryTracker()
+                resetOnResume = false
+                cleared = "; battery check, device rows and history reset"
+            } else {
+                cleared = "; history reset"
+            }
+            history = []
+            freshStart = true
         }
-        refresh()
-    }
-
-    /// The card is on screen (live numbers wanted) or closed (menu bar only).
-    func setPanelVisible(_ visible: Bool) {
-        guard panelVisible != visible else { return }
-        panelVisible = visible
-        if visible, !paused { refresh() }
-        if visible, !paused { energy.start() } else { energy.stop() }
-        reconsiderCadence()
-    }
-
-    /// Sleep, screen off or session switched out: no timers, no reads, until `resume()`.
-    func pause() {
-        paused = true
-        energy.stop()
-        timer?.invalidate()
-        timer = nil
-        currentInterval = 0
-        followUps.forEach { $0.invalidate() }
-        followUps = []
-    }
-
-    func resume() {
-        guard paused else { return }
-        paused = false
-        refresh()
-        if panelVisible { energy.start() }
-        reconsiderCadence()
-    }
-
-    /// Picks the poll interval for the current state and reschedules only if it changed.
-    func reconsiderCadence() {
-        guard !paused else { return }
-        var interval = panelVisible ? settings.pollInterval : Self.hiddenInterval
-        let info = ProcessInfo.processInfo
-        if info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical {
-            interval *= 2
+        if changeObserver == nil {
+            changeObserver = PowerReader.observeChanges { [weak self] in
+                MainActor.assumeIsolated { self?.somethingChanged() }
+            }
         }
-        guard interval != currentInterval else { return }
-        currentInterval = interval
-        schedule(every: interval)
+        if portObserver == nil {
+            portObserver = PowerReader.observePortChanges { [weak self] in
+                MainActor.assumeIsolated { self?.somethingChanged() }
+            }
+        }
+        let rescheduled = reschedule()
+        if from <= .hidden { refresh() }
+        if rescheduled || from <= .hidden {
+            PowerCoordinator.log.notice(
+                "monitor running: every \(Int(self.pollInterval), privacy: .public) s\(cleared, privacy: .public) (\(self.sampleCount, privacy: .public) readings so far)")
+        }
+        return changeObserver != nil && portObserver != nil
     }
 
     func refresh() {
-        apply(PowerReader.read())
+        guard phase >= .menuBar else { return }
+        ingest(PowerReader.read())
+    }
+
+    /// Nothing left running: no timers, no notification sources, no SMC connection.
+    private func stopAll() {
+        timer?.invalidate()
+        timer = nil
+        timerInterval = nil
+        followUps.forEach { $0.invalidate() }
+        followUps = []
+        refreshQueued = false
+        changeObserver = nil      // their deinit removes the run loop source / destroys the port
+        portObserver = nil
+        PowerReader.releaseHardware()
     }
 
     /// A charger or device was plugged in or pulled out. One plug sends a burst of notifications
@@ -105,52 +126,83 @@ final class PowerMonitor: ObservableObject {
     /// A few more reads follow while USB-PD settles and the device's draw ramps up, instead of
     /// waiting for the next poll.
     private func somethingChanged() {
-        guard !refreshQueued, !paused else { return }
+        guard !refreshQueued, phase >= .menuBar else { return }
         refreshQueued = true
         DispatchQueue.main.async { [weak self] in
             MainActor.assumeIsolated {
-                guard let self else { return }
+                guard let self, self.refreshQueued else { return }
                 self.refreshQueued = false
+                let wasExternal = self.reading.externalConnected
                 self.refresh()
+                // Card closed: macOS also sends these when it refreshes the battery's numbers (about
+                // once a minute). Only a charger going on or off changes what the menu bar shows next.
+                let plugged = self.reading.externalConnected != wasExternal
+                guard self.phase == .card || plugged else { return }
                 self.followUps.forEach { $0.invalidate() }
-                // The settle-down reads matter for the card's accessory rows; the menu bar can wait.
-                let delays = self.panelVisible ? Self.followUpDelays : [Self.followUpDelays.last!]
-                self.followUps = delays.map { delay in
-                    let t = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+                self.followUps = self.followUpDelays.map { delay in
+                    let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
                         MainActor.assumeIsolated { self?.refresh() }
                     }
-                    t.tolerance = delay * 0.2
-                    return t
+                    timer.tolerance = delay * 0.1
+                    RunLoop.main.add(timer, forMode: .common)
+                    return timer
                 }
             }
         }
     }
 
-    /// Dense at first: a device's USB connection and power draw show up within a second or two.
-    static let followUpDelays: [TimeInterval] = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0]
+    /// Dense at first while the card is open: a device's USB connection and power draw show up
+    /// within a second or two. The menu bar only needs the state to settle.
+    private var followUpDelays: [TimeInterval] {
+        switch (phase, constrained) {
+        case (.card, false): [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0]
+        case (.card, true): [0.5, 1.5, 3.0]
+        case (.menuBar, false): [1.0, 3.0]
+        case (.menuBar, true): [2.0]
+        case (.hidden, _), (.asleep, _): []
+        }
+    }
 
-    private func schedule(every interval: TimeInterval) {
+    private var pollInterval: TimeInterval {
+        switch phase {
+        case .card: constrained ? max(settings.pollInterval, Self.constrainedCardInterval) : settings.pollInterval
+        case .menuBar: constrained ? Self.constrainedMenuBarInterval : Self.menuBarInterval
+        case .hidden, .asleep: 0
+        }
+    }
+
+    /// Returns true if the poll interval changed.
+    @discardableResult
+    private func reschedule() -> Bool {
+        guard phase >= .menuBar else { return false }
+        let interval = pollInterval
+        guard interval != timerInterval else { return false }
         timer?.invalidate()
         let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
-        // Generous tolerance lets the system batch this wake with others.
-        timer.tolerance = max(0.2, interval * 0.25)
+        // The card shows each reading land, so keep it close; the menu bar can slip more.
+        timer.tolerance = interval * (phase == .card ? 0.1 : 0.25)
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+        timerInterval = interval
+        return true
     }
 
-    private func apply(_ raw: PowerSnapshot) {
+    private func ingest(_ raw: PowerSnapshot) {
         let new = accessories.stabilize(liveBattery.combine(raw))
         sampleCount += 1
+        // Debug level: kept only while someone streams it (`log stream --level debug`), to time the poll.
+        PowerCoordinator.log.debug("reading \(self.sampleCount, privacy: .public)")
         var shown = new
         let old = reading
         // A plug or unplug is a real step. Show it at once instead of easing into it.
-        if old.date != .distantPast, old.externalConnected == new.externalConnected {
+        if !freshStart, old.date != .distantPast, old.externalConnected == new.externalConnected {
             shown.incomingW = Self.ease(old.incomingW, new.incomingW)
             shown.systemLoadW = Self.ease(old.systemLoadW, new.systemLoadW)
             shown.batteryW = Self.ease(old.batteryW, new.batteryW)
         }
+        freshStart = false
         reading = shown
         history.append(PowerSample(date: new.date, incomingW: new.incomingW, systemLoadW: new.systemLoadW))
         if let first = history.first, new.date.timeIntervalSince(first.date) > Self.historyWindow {

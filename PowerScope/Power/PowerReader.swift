@@ -242,6 +242,12 @@ enum PowerReader {
         }
     }
 
+    /// Closes the SMC connection, the one device handle PowerScope keeps open between reads.
+    /// The next read reopens it.
+    static func releaseHardware() {
+        SMC.close()
+    }
+
     // MARK: - Change notifications (public)
 
     /// Calls `handler` on the main run loop whenever a power source is attached, removed or
@@ -491,7 +497,22 @@ enum PowerReader {
 /// A read-only connection to the AppleSMC user client (no privileges needed to read).
 /// The parameter block must match the kernel's C struct byte for byte: 80 bytes.
 private final class SMC {
-    static let shared = SMC()
+    /// Opened on first use. Closed before sleep (`PowerReader.releaseHardware()`) and reopened by the
+    /// first read after wake. Used only from the main thread.
+    static var shared: SMC? {
+        if cached == nil, !unavailable {
+            cached = SMC()
+            unavailable = cached == nil
+        }
+        return cached
+    }
+    private static var cached: SMC?
+    private static var unavailable = false
+
+    static func close() {
+        cached = nil          // deinit closes the connection
+        unavailable = false   // try again after wake
+    }
 
     private var connection: io_connect_t = 0
 
