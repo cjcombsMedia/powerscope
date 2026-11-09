@@ -1,23 +1,21 @@
 #!/bin/bash
-# PowerScope one-step install: pull the latest main, build the Mac app in Release, and put it in
+# PowerScope for Mac, one command: build the checked-out source in Release and put the app in
 # /Applications. Works on any Mac with Xcode installed, including one where xcode-select still
 # points at the Command Line Tools.
 #
-#   ./install.sh              pull, build and install the Mac app
-#   ./install.sh --no-pull    build and install what's checked out
-#   ./install.sh --android    also build the Android app and install it on the connected phone
-#   ./install.sh --ios        also build the iPhone app and install it on the connected iPhone
+#   ./install-mac.sh            build and install what's checked out
+#   ./install-mac.sh --pull     pull the latest main first (needs a clean checkout)
+#   ./install-mac.sh --android  also build the Android app and install it on the connected phone
+#   ./install-mac.sh --ios      also build the iPhone app and install it on the connected iPhone
 #
-# First time on a new Mac (uses CJ's ghx wrapper so the right GitHub account is used):
-#   ghx clone personal cjcombsMedia/powerscope ~/CLAUDE/Projects/powerscope
-#   ~/CLAUDE/Projects/powerscope/install.sh --no-pull
+# First time on a new Mac, see INSTALL.md.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-PULL=1; ANDROID=0; IOS=0
+PULL=0; ANDROID=0; IOS=0
 for arg in "$@"; do
     case "$arg" in
-        --no-pull) PULL=0 ;;
+        --pull) PULL=1 ;;
         --android) ANDROID=1 ;;
         --ios) IOS=1 ;;
         *) echo "unknown option: $arg"; exit 2 ;;
@@ -64,7 +62,7 @@ if [[ $IOS == 1 ]]; then
     step "iPhone app"
     UDID=$(xcrun devicectl list devices 2>/dev/null | awk '/iPhone/ && /connected/ {for (i=1;i<=NF;i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) print $i}' | head -1)
     if [[ -z "$UDID" ]]; then
-        echo "No iPhone connected by cable; skipping. Plug it in and run: ./install.sh --no-pull --ios" >&2
+        echo "No iPhone connected by cable; skipping. Plug it in and run: ./install-mac.sh --ios" >&2
     else
         xcodebuild -project PowerScope.xcodeproj -scheme PowerScopeiOS -configuration Debug \
             -destination "id=$UDID" -allowProvisioningUpdates -derivedDataPath build/DerivedData -quiet build

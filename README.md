@@ -28,26 +28,16 @@ No Dock icon, no sandbox, no network calls, no analytics, no third-party code.
 
 ## Install on a Mac
 
-One command pulls the latest main, builds the Mac app in Release and replaces the copy in
-/Applications (it needs Xcode; it finds Xcode even when `xcode-select` points at the Command Line
-Tools):
+See [INSTALL.md](INSTALL.md). The short version, in the repo folder:
 
 ```bash
-./install.sh
+./install-mac.sh          # build what's checked out and install to /Applications
+./install-mac.sh --pull   # pull the latest main first
 ```
 
-Add `--android` to also build and install the Android app on a connected phone, or `--ios` for the
-iPhone. First time on a new Mac, clone with the right GitHub account and skip the pull:
+Paste this to Claude Code on another Mac:
 
-```bash
-ghx clone personal cjcombsMedia/powerscope ~/CLAUDE/Projects/powerscope && ~/CLAUDE/Projects/powerscope/install.sh --no-pull
-```
-
-Paste this to Claude Code on another Mac to get the latest build installed:
-
-> Install the latest PowerScope: if `~/CLAUDE/Projects/powerscope` exists, run `./install.sh` in it;
-> otherwise run `ghx clone personal cjcombsMedia/powerscope ~/CLAUDE/Projects/powerscope` and then
-> `~/CLAUDE/Projects/powerscope/install.sh --no-pull`. Don't use a simulator.
+> Pull github.com/cjcombsMedia/powerscope and follow INSTALL.md to install PowerScope for Mac.
 
 ## Build and run
 
