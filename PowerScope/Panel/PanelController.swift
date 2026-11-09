@@ -95,8 +95,14 @@ final class PanelController {
     private lazy var panel: StatusPanel = {
         let panel = StatusPanel()
         panel.onCancel = { [weak self] in self?.hide() }
+        // Covered (screen saver, lock screen): nobody sees the live card, so close it.
+        self.occlusionObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification, object: panel, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.occlusionChanged() }
+        }
         return panel
     }()
+    private var occlusionObserver: NSObjectProtocol?
     private var container: CardContainerView?
 
     private var wantsShown = false      // the requested state
@@ -117,6 +123,9 @@ final class PanelController {
 
     var isShown: Bool { wantsShown }
 
+    /// Tells PowerCoordinator when the card is wanted on screen or not, with a reason for the log.
+    var onVisibilityChange: ((_ shown: Bool, _ reason: String) -> Void)?
+
     func toggle(slow: Bool = false) {
         // If the press on the menu bar icon already closed the panel through the outside-click
         // monitor, this release belongs to that same click; don't reopen.
@@ -132,16 +141,44 @@ final class PanelController {
                 openToSettings = true
             }
         }
+        let was = wantsShown
         wantsShown = true
         slowMotion = slow
+        if !was { onVisibilityChange?(true, "card opened") }
         reconcile()
     }
 
     func hide(slow: Bool = false) {
+        let was = wantsShown
         wantsShown = false
         slowMotion = slow
         removeMonitors()
+        if was { onVisibilityChange?(false, "card closed") }
         reconcile()
+    }
+
+    /// Closes at once, with no animation: the card's live views (flow dots, gauge spark, clock)
+    /// and event monitors stop right away. Used before sleep and when the screens go off.
+    func closeNow(reason: String = "card closed for sleep") {
+        guard wantsShown || onScreen || animating else { return }
+        let was = wantsShown
+        genie.cancel()
+        wantsShown = false
+        onScreen = false
+        animating = false
+        slowMotion = false
+        openToSettings = false
+        removeMonitors()
+        panel.orderOut(nil)
+        panel.contentView = nil
+        container = nil
+        model.showSettings = false
+        if was { onVisibilityChange?(false, reason) }
+    }
+
+    private func occlusionChanged() {
+        guard onScreen, !animating, !panel.occlusionState.contains(.visible) else { return }
+        closeNow(reason: "card covered")
     }
 
     private func reconcile() {

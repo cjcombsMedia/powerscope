@@ -6,6 +6,11 @@ import Combine
 final class StatusItemController {
     var onClick: ((_ slowMotion: Bool) -> Void)?
     var onRightClick: (() -> Void)?
+    /// Set by PowerCoordinator while the screens are off or the Mac is asleep: no drawing.
+    /// Anything that arrives meanwhile is drawn once on resume.
+    var isPaused = false {
+        didSet { if !isPaused, needsRender { render() } }
+    }
 
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let monitor: PowerMonitor
@@ -13,6 +18,8 @@ final class StatusItemController {
     private var subscriptions = Set<AnyCancellable>()
     private var appearanceObservation: NSKeyValueObservation?
     private var lastKey: String?
+    private var lastSummary: String?
+    private var needsRender = false
 
     init(monitor: PowerMonitor, settings: AppSettings) {
         self.monitor = monitor
@@ -51,6 +58,11 @@ final class StatusItemController {
     }
 
     private func render(_ reading: PowerSnapshot? = nil) {
+        guard !isPaused else {
+            needsRender = true
+            return
+        }
+        needsRender = false
         guard let button = statusItem.button else { return }
         let r = reading ?? monitor.reading
         let percent = r.hasBattery ? r.chargePercent : nil
@@ -75,8 +87,12 @@ final class StatusItemController {
             button.imagePosition = .imageOnly
         }
         let summary = Self.summary(r)
-        button.toolTip = "PowerScope: \(summary)"
-        button.setAccessibilityLabel("Battery \(percent.map { "\(Int($0.rounded())) percent" } ?? "unknown"), \(summary)")
+        let spoken = "Battery \(percent.map { "\(Int($0.rounded())) percent" } ?? "unknown"), \(summary)"
+        if spoken != lastSummary {
+            lastSummary = spoken
+            button.toolTip = "PowerScope: \(summary)"
+            button.setAccessibilityLabel(spoken)
+        }
     }
 
     static func summary(_ r: PowerSnapshot) -> String {

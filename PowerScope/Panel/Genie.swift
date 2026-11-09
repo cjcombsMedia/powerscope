@@ -57,6 +57,13 @@ final class GenieAnimator {
     private var window: NSWindow?
     private var generation = 0
 
+    /// Drops any animation in flight without calling its handoff or completion (used before sleep).
+    func cancel() {
+        generation += 1
+        window?.orderOut(nil)
+        window?.contentView?.layer?.sublayers?.forEach { $0.removeFromSuperlayer() }
+    }
+
     struct Strip {
         let layer: CALayer
         let top: CGFloat

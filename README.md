@@ -71,6 +71,13 @@ xcrun devicectl device install app --device <iPhone UDID> build/…/Debug-iphone
   up with the battery on 1x monitors as well as Retina.
 - **LIVE** in the card's header pulses each time a reading arrives (every 2 s by default). On a Mac
   without the live power sensors it says how old the data is instead ("Updated 42 s ago").
+- **Power use.** With the card closed, PowerScope reads every 10 s (60 s when the Mac is hot or in
+  Low Power Mode), which is all the menu bar's percentage and icon need; plugging or unplugging
+  still updates it at once. The card reads at the interval set in Settings while it's open. When
+  the screens go off, another user switches in, or the Mac goes to sleep, everything stops (timers,
+  notifications, the SMC connection) and the card closes. After wake it waits a random 1–5 s, then
+  reads fresh. It never holds a power assertion or turns off App Nap. Each pause and resume is
+  logged: `log show --last 15m --predicate 'subsystem == "com.cjcombs.powerscope"'`.
 - **Gear** on the card, or **right-click** the battery: settings. Settings cover the refresh
   interval (1–10 s), the green and red thresholds, the percentage in the menu bar, Genie or Spring
   animation, and launch at login (via `SMAppService`; approve in System Settings › Login Items if
@@ -95,7 +102,7 @@ something, that file is the only one to change.
 | Charging, plugged in | `Is Charging`, `Is Charged`, `Power Source State` = `AC Power` |
 | Time to full / time left | `Time to Full Charge`, `Time to Empty` (minutes) |
 | Charger rating, current | `IOPSCopyExternalPowerAdapterDetails()` → `Watts`, `Current` |
-| Plug / unplug / state changes | `IOPSNotificationCreateRunLoopSource` (then a 2 s poll for live telemetry) |
+| Plug / unplug / state changes | `IOPSNotificationCreateRunLoopSource` (then a poll for live telemetry: 2 s with the card open, 10 s for the menu bar) |
 
 ### Live watts (SMC, undocumented)
 
@@ -200,6 +207,7 @@ PowerScope/
   Power/PowerReader.swift           all IOKit and IORegistry reads, with fallbacks
   Power/PowerSnapshot.swift         the reading model, derived state, health, °F
   Power/PowerMonitor.swift          IOPS notification + poll, smoothing, 5-minute history
+  Power/PowerCoordinator.swift      every pause and resume: sleep, wake, screens, heat, Low Power Mode
   MenuBar/BatteryGlyph.swift        the non-template menu bar battery
   MenuBar/StatusItemController.swift
   Panel/PanelController.swift       panel placement, Escape / click-outside, vibrancy
@@ -208,6 +216,7 @@ PowerScope/
   Views/RollingText.swift           rolling digits that land without shifting
   Support/Settings.swift            settings + ChargeColors (the threshold config)
   Debug/DebugRender.swift           --debug-render (Debug builds only)
+                                    (Debug builds also take --simulate-sleep: see PowerCoordinator)
 PowerScopeiOS/                      the iPhone app: reader, monitor, screen, icon
 docs/                               STORY, STANDARDS, VALUE_RECEIPT
 screenshots/

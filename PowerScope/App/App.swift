@@ -17,21 +17,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var monitor = PowerMonitor(settings: settings)
     private var statusItem: StatusItemController!
     private var panel: PanelController!
-    private var activity: NSObjectProtocol?
+    private var power: PowerCoordinator!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
         if DebugRender.runIfRequested(settings: settings) { return }
         #endif
 
-        // Keeps the poll cadence honest (no App Nap timer throttling) without blocking sleep.
-        activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep],
-                                                         reason: "Sampling battery telemetry")
+        // No App Nap opt-out: the poll is slow while the card is closed, and the open card is a
+        // visible window, which App Nap leaves alone. PowerCoordinator starts and stops all work.
         statusItem = StatusItemController(monitor: monitor, settings: settings)
         panel = PanelController(monitor: monitor, settings: settings) { [weak self] in self?.statusItem.frame() }
-        statusItem.onClick = { [weak self] slow in self?.panel.toggle(slow: slow) }
-        statusItem.onRightClick = { [weak self] in self?.showMenu() }
-        monitor.start()
+        power = PowerCoordinator(monitor: monitor, statusItem: statusItem, panel: panel)
+        statusItem.onClick = { [weak self] slow in
+            self?.power.userIsHere()
+            self?.panel.toggle(slow: slow)
+        }
+        statusItem.onRightClick = { [weak self] in
+            self?.power.userIsHere()
+            self?.showMenu()
+        }
+        power.start()
+        #if DEBUG
+        power.simulateSleepIfRequested()
+        #endif
 
         if CommandLine.arguments.contains("--open") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.panel.show() }
