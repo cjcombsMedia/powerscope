@@ -28,8 +28,11 @@ final class StatusItemController {
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.render() } }
         }.store(in: &subscriptions)
         // The menu bar flips between light and dark with the wallpaper, independent of the app.
+        // No forced redraw here: setting the image makes the button report its appearance again,
+        // so forcing looped forever (~95% CPU at idle). The redraw key includes the appearance,
+        // so a real light/dark change still redraws.
         appearanceObservation = button.observe(\.effectiveAppearance) { [weak self] _, _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.render(force: true) } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.render() } }
         }
     }
 
@@ -47,7 +50,7 @@ final class StatusItemController {
         statusItem.menu = nil
     }
 
-    private func render(_ reading: PowerSnapshot? = nil, force: Bool = false) {
+    private func render(_ reading: PowerSnapshot? = nil) {
         guard let button = statusItem.button else { return }
         let r = reading ?? monitor.reading
         let percent = r.hasBattery ? r.chargePercent : nil
@@ -62,7 +65,7 @@ final class StatusItemController {
 
         // Skip redrawing when nothing visible changed (most polls).
         let key = "\(percent.map { Int($0.rounded()) } ?? -1)|\(overlay)|\(level)|\(showText)|\(appearance.name.rawValue)"
-        if key != lastKey || force {
+        if key != lastKey {
             lastKey = key
             // The percentage is part of the image, so it can't drift from the battery (see BatteryGlyph).
             let label = showText ? percent.map { "\(Int($0.rounded()))%" } : nil
