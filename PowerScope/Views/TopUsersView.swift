@@ -48,10 +48,10 @@ struct TopUsersView: View {
         .accessibilityLabel(accessibilitySummary)
     }
 
-    /// "Under 5% in about 1 h 12 min at this rate", or what would happen if the cable came out.
+    /// "Under 5% in about 1 h 12 min at this rate", or, on the adapter, what would happen if the cable came out.
     private func runtimeLine(_ runtime: BatteryRuntime) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: runtime.isBelowFloor ? "battery.0percent" : "battery.25percent")
+            Image(systemName: runtime.isBelowFloor ? "battery.0percent" : runtime.onBattery ? "battery.25percent" : "powerplug.fill")
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(runtime.isBelowFloor ? Palette.discharge : tint)
             Text(runtimeText(runtime))
@@ -69,9 +69,10 @@ struct TopUsersView: View {
         let floor = Int(BatteryRuntime.lowPercent)
         if runtime.isBelowFloor { return "Below \(floor)% now." }
         let time = Format.durationPhrase(minutes: runtime.minutesToLow)
+        // On the adapter this is a what-if, and it has to read like one.
         return runtime.onBattery
             ? "Under \(floor)% in about \(time) at this rate."
-            : "Unplugged now, under \(floor)% in about \(time) at this draw."
+            : "On the adapter. If you unplugged, the battery would last about \(time) before \(floor)% at this draw."
     }
 
     private func row(_ app: EnergyMeter.AppEnergy, fraction: Double, saved: Int?) -> some View {
