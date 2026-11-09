@@ -20,7 +20,9 @@ in but not charging. Click it and a card pours out of the icon, genie style, sho
 - battery health, cycles and temperature
 - a five-minute sparkline
 - the three to five apps using the most energy (or battery, when unplugged), from the kernel's
-  per-process energy billing, measured only while the card is open
+  per-process energy billing, measured only while the card is open, with the time until the battery
+  is under 5% at the current draw and how many minutes closing each app would give back. The
+  estimate follows the live sensors, so it moves within seconds of an app opening or closing
 
 No Dock icon, no sandbox, no network calls, no analytics, no third-party code.
 

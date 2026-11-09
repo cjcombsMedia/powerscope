@@ -4,8 +4,10 @@ import SwiftUI
 /// billing. On battery the heading says battery; on the adapter it says energy. Same numbers.
 struct TopUsersView: View {
     @ObservedObject var meter: EnergyMeter
-    let onBattery: Bool
+    let reading: PowerSnapshot
 
+    private var onBattery: Bool { reading.externalConnected == false }
+    private var runtime: BatteryRuntime? { BatteryRuntime(reading) }
     private var tint: Color { onBattery ? Palette.discharge : Palette.inflow }
 
     var body: some View {
@@ -23,6 +25,9 @@ struct TopUsersView: View {
                         .monospacedDigit()
                 }
             }
+            if let runtime {
+                runtimeLine(runtime)
+            }
             if meter.top.isEmpty {
                 Text("Measuring…")
                     .font(.system(size: 10))
@@ -31,7 +36,7 @@ struct TopUsersView: View {
             } else {
                 let peak = meter.top.first?.watts ?? 1
                 ForEach(meter.top) { app in
-                    row(app, fraction: peak > 0 ? app.watts / peak : 0)
+                    row(app, fraction: peak > 0 ? app.watts / peak : 0, saved: runtime?.minutesSaved(byRemoving: app.watts))
                 }
             }
         }
@@ -43,7 +48,33 @@ struct TopUsersView: View {
         .accessibilityLabel(accessibilitySummary)
     }
 
-    private func row(_ app: EnergyMeter.AppEnergy, fraction: Double) -> some View {
+    /// "Under 5% in about 1 h 12 min at this rate", or what would happen if the cable came out.
+    private func runtimeLine(_ runtime: BatteryRuntime) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: runtime.isBelowFloor ? "battery.0percent" : "battery.25percent")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(runtime.isBelowFloor ? Palette.discharge : tint)
+            Text(runtimeText(runtime))
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
+                .contentTransition(.opacity)
+        }
+        .animation(.numberChange, value: runtimeText(runtime))
+        .padding(.bottom, 2)
+    }
+
+    private func runtimeText(_ runtime: BatteryRuntime) -> String {
+        let floor = Int(BatteryRuntime.lowPercent)
+        if runtime.isBelowFloor { return "Below \(floor)% now." }
+        let time = Format.durationPhrase(minutes: runtime.minutesToLow)
+        return runtime.onBattery
+            ? "Under \(floor)% in about \(time) at this rate."
+            : "Unplugged now, under \(floor)% in about \(time) at this draw."
+    }
+
+    private func row(_ app: EnergyMeter.AppEnergy, fraction: Double, saved: Int?) -> some View {
         HStack(spacing: 8) {
             Group {
                 if let icon = app.icon {
@@ -67,7 +98,7 @@ struct TopUsersView: View {
                     Capsule().fill(tint.opacity(0.85)).frame(width: max(3, geo.size.width * fraction))
                 }
             }
-            .frame(width: 64, height: 4)
+            .frame(width: 48, height: 4)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 RollingText(text: Format.watts(app.watts), distance: 6)
                     .font(.system(size: 11, weight: .semibold, design: .rounded))
@@ -77,13 +108,26 @@ struct TopUsersView: View {
                     .foregroundStyle(.secondary)
             }
             .frame(minWidth: 38, alignment: .trailing)
+            // Minutes the battery would gain if this app were closed.
+            Text(saved.map { "+\($0) min" } ?? "")
+                .font(.system(size: 9.5, weight: .medium))
+                .foregroundStyle(.tertiary)
+                .monospacedDigit()
+                .frame(width: 44, alignment: .trailing)
+                .help("Minutes gained before \(Int(BatteryRuntime.lowPercent))% if this app were closed")
         }
         .frame(height: 18)
     }
 
     private var accessibilitySummary: String {
-        guard !meter.top.isEmpty else { return "Measuring which apps use the most power" }
-        let list = meter.top.map { "\($0.name) \(Format.watts($0.watts)) watts" }.joined(separator: ", ")
-        return (onBattery ? "Using the most battery: " : "Using the most energy: ") + list
+        var parts: [String] = []
+        if let runtime { parts.append(runtimeText(runtime)) }
+        if meter.top.isEmpty {
+            parts.append("Measuring which apps use the most power")
+        } else {
+            let list = meter.top.map { "\($0.name) \(Format.watts($0.watts)) watts" }.joined(separator: ", ")
+            parts.append((onBattery ? "Using the most battery: " : "Using the most energy: ") + list)
+        }
+        return parts.joined(separator: " ")
     }
 }

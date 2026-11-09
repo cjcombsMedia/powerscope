@@ -39,6 +39,7 @@
 		E4F70392A02A0DEEADF77DF6 /* CardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5B17B842F1BB77A56D7B26C /* CardView.swift */; };
 		E97C0C006AC15989F5112D3F /* Tiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3025AB73FF8051935CB519F5 /* Tiles.swift */; };
 		FA15A58F8A7CC2D9E6CFD790 /* RollingText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76BA2F5133D31CB4C60F162D /* RollingText.swift */; };
+		FC102D808F959A2F83EFFC6F /* BatteryRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F3D1B3BE33A63F17272ED19 /* BatteryRuntime.swift */; };
 		FD0A2A200142B370F8AE10D7 /* PowerMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5452072EE9D2E565E906DC8 /* PowerMonitor.swift */; };
 /* End PBXBuildFile section */
 
@@ -46,6 +47,7 @@
 		0590183659CDEE3CD159F65B /* PowerReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerReader.swift; sourceTree = "<group>"; };
 		08B794CD56B60E913C3D860B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		0B17A960853749116C79683D /* PowerSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerSnapshot.swift; sourceTree = "<group>"; };
+		0F3D1B3BE33A63F17272ED19 /* BatteryRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryRuntime.swift; sourceTree = "<group>"; };
 		1371CE0C2CADC7D2DE376A29 /* DebugRender.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugRender.swift; sourceTree = "<group>"; };
 		172878FE353BC05716ABBF52 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		1D711A039857E4760034B0FA /* StatusItemController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusItemController.swift; sourceTree = "<group>"; };
@@ -193,6 +195,7 @@
 		F7D60C3F986BB546B69E5C51 /* Power */ = {
 			isa = PBXGroup;
 			children = (
+				0F3D1B3BE33A63F17272ED19 /* BatteryRuntime.swift */,
 				B64DA8E1503BD28A2D29AD92 /* EnergyMeter.swift */,
 				CE330FD2736B93A89C40C268 /* PowerCoordinator.swift */,
 				D5452072EE9D2E565E906DC8 /* PowerMonitor.swift */,
@@ -323,6 +326,7 @@
 				B73B8565CEAF9961B9A57800 /* App.swift in Sources */,
 				799E883C174F559C65BA1AAB /* BatteryGauge.swift in Sources */,
 				97B366B7DC3F2C61297235F2 /* BatteryGlyph.swift in Sources */,
+				FC102D808F959A2F83EFFC6F /* BatteryRuntime.swift in Sources */,
 				E4F70392A02A0DEEADF77DF6 /* CardView.swift in Sources */,
 				0B33BBD19481E2A35813AA24 /* DebugRender.swift in Sources */,
 				4747D2DC9666DD0562271100 /* EnergyMeter.swift in Sources */,
