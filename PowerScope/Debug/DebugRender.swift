@@ -12,6 +12,9 @@ enum DebugRender {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 
         let monitor = PowerMonitor(settings: settings)
+        // Two energy samples, so the new section renders with real apps instead of "Measuring…".
+        monitor.energy.start()
+        RunLoop.current.run(until: Date().addingTimeInterval(2.8))
         var check = LiveBatteryCheck()
         let live = check.combine(PowerReader.read())
         let scenarios: [(String, PowerSnapshot, NSAppearance.Name, Bool)] = [

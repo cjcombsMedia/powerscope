@@ -59,6 +59,7 @@ struct CardView: View {
             ConnectionBadge(reading: r)
             HealthStrip(reading: r)
             SparklineView(history: monitor.history, window: PowerMonitor.historyWindow)
+            TopUsersView(meter: monitor.energy, onBattery: r.externalConnected == false)
         }
     }
 

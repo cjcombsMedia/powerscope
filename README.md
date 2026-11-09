@@ -19,6 +19,8 @@ in but not charging. Click it and a card pours out of the icon, genie style, sho
 - which port is charging and from what
 - battery health, cycles and temperature
 - a five-minute sparkline
+- the three to five apps using the most energy (or battery, when unplugged), from the kernel's
+  per-process energy billing, measured only while the card is open
 
 No Dock icon, no sandbox, no network calls, no analytics, no third-party code.
 

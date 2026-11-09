@@ -22,6 +22,8 @@ final class PowerMonitor: ObservableObject {
     @Published private(set) var history: [PowerSample] = []
     /// Goes up by one per reading, so the UI can show each one arrive.
     @Published private(set) var sampleCount = 0
+    /// Which apps are using the most power. Samples only while the card is on screen.
+    let energy = EnergyMeter()
 
     private let settings: AppSettings
     private var timer: Timer?
@@ -58,12 +60,14 @@ final class PowerMonitor: ObservableObject {
         guard panelVisible != visible else { return }
         panelVisible = visible
         if visible, !paused { refresh() }
+        if visible, !paused { energy.start() } else { energy.stop() }
         reconsiderCadence()
     }
 
     /// Sleep, screen off or session switched out: no timers, no reads, until `resume()`.
     func pause() {
         paused = true
+        energy.stop()
         timer?.invalidate()
         timer = nil
         currentInterval = 0
@@ -75,6 +79,7 @@ final class PowerMonitor: ObservableObject {
         guard paused else { return }
         paused = false
         refresh()
+        if panelVisible { energy.start() }
         reconsiderCadence()
     }
 
