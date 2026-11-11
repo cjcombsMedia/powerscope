@@ -51,6 +51,15 @@ xcodebuild -version | head -1
 
 step "Building and installing the Mac app"
 ./build.sh --install
+# Receipt for CJ's MacTools > App Updater: which commit this Mac now runs.
+( set +e
+  dir="$HOME/Library/Application Support/CJ Apps/receipts"; mkdir -p "$dir"
+  top=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
+  dirty=false; [ -n "$(git -C "$top" status --porcelain)" ] && dirty=true
+  printf '{"bundleId":"%s","commit":"%s","branch":"%s","dirty":%s,"source":"%s","installedAt":"%s","mac":"%s"}\n' \
+    "com.cjcombs.powerscope" "$(git -C "$top" rev-parse HEAD)" "$(git -C "$top" rev-parse --abbrev-ref HEAD)" "$dirty" \
+    "$top" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(scutil --get ComputerName)" > "$dir/com.cjcombs.powerscope.json"
+) || true
 echo "Installed $(git rev-parse --short HEAD) ($(git log -1 --format=%s))"
 
 if [[ $ANDROID == 1 ]]; then

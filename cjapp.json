@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "folder": "powerscope",
+  "apps": [
+    {
+      "name": "CJ's PowerScope",
+      "platform": "mac",
+      "bundleId": "com.cjcombs.powerscope",
+      "install": "install-mac.sh",
+      "summary": "Menu bar power monitor for the Mac"
+    }
+  ]
+}
