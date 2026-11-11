@@ -50,14 +50,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showMenu() {
         settings.refreshLoginStatus()
         let menu = NSMenu()
-        menu.addItem(item(panel.isShown ? "Hide PowerScope" : "Show PowerScope", #selector(togglePanel)))
+        menu.addItem(item(panel.isShown ? "Hide \(Brand.name)" : "Open \(Brand.name)", #selector(togglePanel)))
         menu.addItem(item("Settings…", #selector(openSettings)))
         menu.addItem(.separator())
         let login = item("Launch at Login", #selector(toggleLaunchAtLogin))
         login.state = settings.launchesAtLogin ? .on : .off
         menu.addItem(login)
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit PowerScope", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: "Quit \(Brand.name)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         statusItem.popUp(menu)
     }
 

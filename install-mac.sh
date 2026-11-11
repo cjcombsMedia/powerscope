@@ -1,6 +1,6 @@
 #!/bin/bash
-# PowerScope for Mac, one command: build the checked-out source in Release and put the app in
-# /Applications. Works on any Mac with Xcode installed, including one where xcode-select still
+# CJ's PowerScope for Mac, one command: build the checked-out source in Release and install it as
+# "/Applications/CJ's PowerScope.app" (removing any copy under the old name, PowerScope.app). Works on any Mac with Xcode installed, including one where xcode-select still
 # points at the Command Line Tools.
 #
 #   ./install-mac.sh            build and install what's checked out

@@ -1,6 +1,8 @@
-# Installing PowerScope
+# Installing CJ's PowerScope
 
-PowerScope is a menu bar power monitor for the Mac, with companion apps for iPhone and Android.
+CJ's PowerScope is a menu bar power monitor for the Mac, with companion apps for iPhone and Android.
+The repo, the bundle ID (`com.cjcombs.powerscope`) and the process name (`PowerScope`) keep the short
+name; the app you see is called "CJ's PowerScope".
 Everything builds from this repo; there are no prebuilt downloads.
 
 ## What you need
@@ -26,8 +28,9 @@ Without `ghx`: `git clone git@github.com:cjcombsMedia/powerscope.git ~/CLAUDE/Pr
 and then the same `./install-mac.sh`.
 
 The script finds Xcode even when `xcode-select` points at the Command Line Tools, builds the
-Release configuration, quits any running copy, replaces `/Applications/PowerScope.app`, launches it
-and prints the commit it installed.
+Release configuration, quits any running copy (by bundle ID), installs
+`/Applications/CJ's PowerScope.app`, removes the old `/Applications/PowerScope.app` if it's still
+there, launches the app and prints the commit it installed.
 
 ## Updating
 
@@ -47,7 +50,8 @@ and installs. Add `--ios` or `--android` to update a connected phone at the same
    look for it there.
 2. Click it: the card pours out of the icon with the gauge, the Adapter → Mac → Battery flow,
    tiles, port, health, the five-minute chart and the apps using the most energy.
-3. Right-click the icon for Settings and **Launch at Login**.
+3. Right-click the icon for Settings and **Launch at Login**. If it was on before the rename, turn
+   it off and on once so macOS records the new location.
 4. Idle check (optional): with the card closed, `top -l 2 -s 15 -stats pid,command,cpu,idlew -pid $(pgrep -x PowerScope) | tail -1`
    should show about 0.0% CPU and a handful of wakeups.
 

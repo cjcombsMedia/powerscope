@@ -101,7 +101,7 @@ final class StatusItemController {
         let spoken = "Battery \(percent.map { "\(Int($0.rounded())) percent" } ?? "unknown"), \(summary)"
         if spoken != lastSummary {
             lastSummary = spoken
-            button.toolTip = "PowerScope: \(summary)"
+            button.toolTip = "\(Brand.name): \(summary)"
             button.setAccessibilityLabel(spoken)
         }
     }

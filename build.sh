@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds PowerScope.app into ./build. Pass --install to copy it to /Applications and launch it.
+# Builds PowerScope.app into ./build. Pass --install to put it in /Applications as "CJ's PowerScope.app" and launch it.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -16,11 +16,14 @@ cp -R build/DerivedData/Build/Products/Release/PowerScope.app "$APP"
 echo "Built $APP"
 
 if [[ "${1:-}" == "--install" ]]; then
-    osascript -e 'quit app "PowerScope"' 2>/dev/null || true
+    # People see "CJ's PowerScope"; the executable and bundle ID keep the short name.
+    DEST="/Applications/CJ's PowerScope.app"
+    osascript -e 'quit app id "com.cjcombs.powerscope"' 2>/dev/null || true
     sleep 1
     pkill -x PowerScope 2>/dev/null || true
-    rm -rf "/Applications/PowerScope.app"
-    ditto "$APP" "/Applications/PowerScope.app"
-    open "/Applications/PowerScope.app"
-    echo "Installed to /Applications/PowerScope.app"
+    rm -rf "/Applications/PowerScope.app"      # the copy from before the rename
+    rm -rf "$DEST"
+    ditto "$APP" "$DEST"
+    open "$DEST"
+    echo "Installed to $DEST"
 fi

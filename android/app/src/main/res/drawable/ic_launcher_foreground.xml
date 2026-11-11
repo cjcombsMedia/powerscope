@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/make-icon.py; edit that, not this. White charge ring in outline, yellow (#F7CA53) bolt. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- The same bolt as the Mac app's header badge. -->
-    <group android:scaleX="2.2" android:scaleY="2.2" android:translateX="27.6" android:translateY="27.6">
-        <path android:fillColor="#FFFFFFFF"
-            android:pathData="M11,21h-1l1,-7H7.5c-0.58,0 -0.57,-0.32 -0.38,-0.66 0.19,-0.34 0.05,-0.08 0.07,-0.12C8.48,10.94 10.42,7.54 13,3h1l-1,7h3.5c0.49,0 0.56,0.33 0.47,0.51l-0.07,0.15C12.96,17.55 11,21 11,21z" />
-    </group>
+    <path android:pathData="M54.00,32.88 A21.12,21.12 0 1 1 33.20,50.33" android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="2.39" android:strokeLineCap="round" />
+    <path android:pathData="M56.28,42.40 L46.66,55.62 L53.18,55.62 L51.39,65.60 L61.34,51.91 L54.82,51.91 Z" android:fillColor="#FFF7CA53"
+        android:strokeColor="#FFF7CA53" android:strokeWidth="0.84" android:strokeLineJoin="round" />
 </vector>

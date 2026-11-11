@@ -50,16 +50,9 @@ struct PhoneView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(LinearGradient(colors: [Palette.inflow, Palette.system], startPoint: .topLeading, endPoint: .bottomTrailing))
-                Image(systemName: "bolt.fill")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(.white)
-            }
-            .frame(width: 30, height: 30)
+            BrandMark(size: 30)
             VStack(alignment: .leading, spacing: 0) {
-                Text("PowerScope")
+                Text(Brand.name)
                     .font(.system(size: 17, weight: .semibold, design: .rounded))
                 Text("\(PhonePowerReader.modelName) · \(r.externalConnected == true ? "On power" : "On battery")")
                     .font(.system(size: 12))

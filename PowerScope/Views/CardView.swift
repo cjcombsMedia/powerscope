@@ -67,16 +67,9 @@ struct CardView: View {
 
     private var header: some View {
         HStack(spacing: 9) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(LinearGradient(colors: [Palette.inflow, Palette.system], startPoint: .topLeading, endPoint: .bottomTrailing))
-                Image(systemName: "bolt.fill")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(.white)
-            }
-            .frame(width: 24, height: 24)
+            BrandMark(size: 24)
             VStack(alignment: .leading, spacing: 0) {
-                Text("PowerScope")
+                Text(Brand.name)
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                 Text(sourceLine)
                     .font(.system(size: 11))

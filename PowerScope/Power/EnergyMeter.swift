@@ -28,7 +28,7 @@ final class EnergyMeter: ObservableObject {
     static let interval: TimeInterval = 2
     static let maxRows = 5
     /// Rows below this are noise; the list shows at most `maxRows` above it.
-    static let minWatts = 0.02
+    nonisolated static let minWatts = 0.02
 
     @Published private(set) var top: [AppEnergy] = []
     /// Everything the kernel billed to readable processes over the last interval.

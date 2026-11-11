@@ -5,6 +5,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import com.cjcombs.powerscope.R
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -122,14 +128,9 @@ private fun Header(reading: PowerSnapshot, sampleCount: Int) {
     val tones = LocalTones.current
     val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        Box(
-            Modifier.size(24.dp).background(Brush.linearGradient(listOf(Palette.inflow, Palette.system)), RoundedCornerShape(7.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.Bolt, null, Modifier.size(16.dp), tint = Color.White)
-        }
+        BrandMark(24.dp)
         Column {
-            Text("PowerScope", style = style(13f, FontWeight.SemiBold, tones.primary))
+            Text("CJ's PowerScope", style = style(13f, FontWeight.SemiBold, tones.primary))
             val source = when (reading.externalConnected) {
                 true -> when (reading.plugKind) {
                     PlugKind.AC -> "On wall charger"
@@ -335,3 +336,25 @@ private fun signedInt(value: Int): String = when {
     value < 0 -> Format.MINUS + (-value)
     else -> "0"
 }
+
+/**
+ * The app icon, small: the launcher icon's own foreground layer (white charge ring, yellow bolt) on
+ * the same black gradient tile. The layer is 108 units with the tile in its centre 72, so it is
+ * drawn at 1.5× the tile and clipped.
+ */
+@Composable
+private fun BrandMark(size: Dp) {
+    val dark = LocalTones.current.dark
+    val shape = RoundedCornerShape(size * 0.225f)
+    Box(
+        Modifier
+            .size(size)
+            .clip(shape)
+            .background(Brush.verticalGradient(if (dark) listOf(Color(0xFF242424), Color(0xFF030303)) else listOf(Color(0xFF2B2B2B), Color(0xFF050505))))
+            .border(0.5.dp, LocalTones.current.ink(0.16f), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.requiredSize(size * 1.5f))
+    }
+}
+

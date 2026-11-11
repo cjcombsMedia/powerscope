@@ -91,11 +91,11 @@ struct SettingsView: View {
             Spacer(minLength: 0)
 
             HStack {
-                Text("PowerScope \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+                Text("\(Brand.name) \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                     .font(.system(size: 10.5))
                     .foregroundStyle(.tertiary)
                 Spacer()
-                Button("Quit PowerScope") { NSApp.terminate(nil) }
+                Button("Quit \(Brand.name)") { NSApp.terminate(nil) }
                     .buttonStyle(.plain)
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)

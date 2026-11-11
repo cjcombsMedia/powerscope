@@ -16,7 +16,9 @@
 		3FBFCE3D3C86EAAE2547FA93 /* RollingText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76BA2F5133D31CB4C60F162D /* RollingText.swift */; };
 		4747D2DC9666DD0562271100 /* EnergyMeter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B64DA8E1503BD28A2D29AD92 /* EnergyMeter.swift */; };
 		4A5C8A4F7D514FA9949D6B79 /* Format.swift in Sources */ = {isa = PBXBuildFile; fileRef = D051A584C8FA5D172FE2CE6F /* Format.swift */; };
+		534E68D90214DEF793616F51 /* BrandMarkGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4EF15BA806C3344C365F64E /* BrandMarkGeometry.swift */; };
 		53BC03BD735311942CE18F3A /* Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EDEE33C06425C3AC845F24B /* Palette.swift */; };
+		580BEC02E40D7F19EFFD3527 /* BrandMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67168388E3C18CBC1911E25A /* BrandMark.swift */; };
 		59F90513A0F9198F32C3BF40 /* PanelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF55533F659E17CFC63B9033 /* PanelController.swift */; };
 		6055C7DD1D29A1BA5A5D9AFE /* Genie.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3070E872D09079584A1AE673 /* Genie.swift */; };
 		6CEC2C37A8E536F471637D05 /* PhoneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F737313C840855C327BCF7E8 /* PhoneView.swift */; };
@@ -26,17 +28,21 @@
 		A3130D9BD429758DE4E1C08C /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55F4ED63CB624E8C3F8CE97A /* SettingsView.swift */; };
 		A762D5228F26E7C278C40259 /* Tiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3025AB73FF8051935CB519F5 /* Tiles.swift */; };
 		A8A48281AA9D5D40ED4BAC7D /* PhonePowerReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97F51725FB97EC5CA2963BB6 /* PhonePowerReader.swift */; };
+		A991E11C435CE4900A58C29C /* BrandMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67168388E3C18CBC1911E25A /* BrandMark.swift */; };
 		AD7F5E808AF96CE505E22DBD /* PowerSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B17A960853749116C79683D /* PowerSnapshot.swift */; };
 		B0458E4FF73AB6BE1C678EE2 /* SparklineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3D4A075E21453E4E497D357 /* SparklineView.swift */; };
 		B3C3F937D8FD89C4FFBE9DC8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E5F3B9E5571CB8422A5637E9 /* Assets.xcassets */; };
 		B47E855DE92F700C6879BC8E /* BatteryGauge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F88DBF3F80A600B20DAA6A8 /* BatteryGauge.swift */; };
 		B48C637B4BCBAFA4BD6F288C /* PhoneMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A7705E8E5B7F0D514DD5F07 /* PhoneMonitor.swift */; };
 		B73B8565CEAF9961B9A57800 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE1E09016B2CE6B2E8D72661 /* App.swift */; };
+		B79D232BD7592574912C07ED /* BrandMarkGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4EF15BA806C3344C365F64E /* BrandMarkGeometry.swift */; };
 		CC04F0542580AE836D113657 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53B1A14C62E5215DCC5D31DF /* Settings.swift */; };
 		CC4D8F6047350F1E0ED801E2 /* TopUsersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 355F081DEB0B6ACFC278C85A /* TopUsersView.swift */; };
+		CFABD44718AC91F354452263 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 3AF6C547E7518EFCFB6E89D6 /* AppIcon.icon */; };
 		DF53ECE309CD98B894740E1A /* PowerCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE330FD2736B93A89C40C268 /* PowerCoordinator.swift */; };
 		E36707D32134468191F696C9 /* StatusItemController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D711A039857E4760034B0FA /* StatusItemController.swift */; };
 		E4F70392A02A0DEEADF77DF6 /* CardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5B17B842F1BB77A56D7B26C /* CardView.swift */; };
+		E917A6E3203DEFEE6B8161EA /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 3AF6C547E7518EFCFB6E89D6 /* AppIcon.icon */; };
 		E97C0C006AC15989F5112D3F /* Tiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3025AB73FF8051935CB519F5 /* Tiles.swift */; };
 		FA15A58F8A7CC2D9E6CFD790 /* RollingText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76BA2F5133D31CB4C60F162D /* RollingText.swift */; };
 		FC102D808F959A2F83EFFC6F /* BatteryRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F3D1B3BE33A63F17272ED19 /* BatteryRuntime.swift */; };
@@ -57,13 +63,16 @@
 		3070E872D09079584A1AE673 /* Genie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Genie.swift; sourceTree = "<group>"; };
 		355F081DEB0B6ACFC278C85A /* TopUsersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopUsersView.swift; sourceTree = "<group>"; };
 		39492B1CEED1B88FFC3E8612 /* PowerFlowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerFlowView.swift; sourceTree = "<group>"; };
+		3AF6C547E7518EFCFB6E89D6 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		4A7705E8E5B7F0D514DD5F07 /* PhoneMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneMonitor.swift; sourceTree = "<group>"; };
 		502E53F880A0824958F4376B /* PowerScope.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PowerScope.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		53B1A14C62E5215DCC5D31DF /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
 		55F4ED63CB624E8C3F8CE97A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		67168388E3C18CBC1911E25A /* BrandMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandMark.swift; sourceTree = "<group>"; };
 		76BA2F5133D31CB4C60F162D /* RollingText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RollingText.swift; sourceTree = "<group>"; };
 		7EDEE33C06425C3AC845F24B /* Palette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Palette.swift; sourceTree = "<group>"; };
 		97F51725FB97EC5CA2963BB6 /* PhonePowerReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePowerReader.swift; sourceTree = "<group>"; };
+		B4EF15BA806C3344C365F64E /* BrandMarkGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandMarkGeometry.swift; sourceTree = "<group>"; };
 		B64DA8E1503BD28A2D29AD92 /* EnergyMeter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnergyMeter.swift; sourceTree = "<group>"; };
 		BA9EA1B641F2B23ED3DCF5C2 /* PowerScopeiOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PowerScopeiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BE1E09016B2CE6B2E8D72661 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
@@ -82,6 +91,8 @@
 		1B7930050F25AACFB5A94A70 /* Support */ = {
 			isa = PBXGroup;
 			children = (
+				67168388E3C18CBC1911E25A /* BrandMark.swift */,
+				B4EF15BA806C3344C365F64E /* BrandMarkGeometry.swift */,
 				D051A584C8FA5D172FE2CE6F /* Format.swift */,
 				7EDEE33C06425C3AC845F24B /* Palette.swift */,
 				53B1A14C62E5215DCC5D31DF /* Settings.swift */,
@@ -177,6 +188,7 @@
 		9352BB72B472A52F8818758F /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				3AF6C547E7518EFCFB6E89D6 /* AppIcon.icon */,
 				E5F3B9E5571CB8422A5637E9 /* Assets.xcassets */,
 				172878FE353BC05716ABBF52 /* Info.plist */,
 			);
@@ -288,6 +300,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CFABD44718AC91F354452263 /* AppIcon.icon in Resources */,
 				220679B39834D287A83D43DA /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -296,6 +309,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E917A6E3203DEFEE6B8161EA /* AppIcon.icon in Resources */,
 				B3C3F937D8FD89C4FFBE9DC8 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -308,6 +322,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				B47E855DE92F700C6879BC8E /* BatteryGauge.swift in Sources */,
+				A991E11C435CE4900A58C29C /* BrandMark.swift in Sources */,
+				B79D232BD7592574912C07ED /* BrandMarkGeometry.swift in Sources */,
 				28500B3D569BE6AAF5A78632 /* Format.swift in Sources */,
 				53BC03BD735311942CE18F3A /* Palette.swift in Sources */,
 				B48C637B4BCBAFA4BD6F288C /* PhoneMonitor.swift in Sources */,
@@ -327,6 +343,8 @@
 				799E883C174F559C65BA1AAB /* BatteryGauge.swift in Sources */,
 				97B366B7DC3F2C61297235F2 /* BatteryGlyph.swift in Sources */,
 				FC102D808F959A2F83EFFC6F /* BatteryRuntime.swift in Sources */,
+				580BEC02E40D7F19EFFD3527 /* BrandMark.swift in Sources */,
+				534E68D90214DEF793616F51 /* BrandMarkGeometry.swift in Sources */,
 				E4F70392A02A0DEEADF77DF6 /* CardView.swift in Sources */,
 				0B33BBD19481E2A35813AA24 /* DebugRender.swift in Sources */,
 				4747D2DC9666DD0562271100 /* EnergyMeter.swift in Sources */,
@@ -377,7 +395,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = HUYKA6BQUX;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = PowerScope;
+				INFOPLIST_KEY_CFBundleDisplayName = "CJ's PowerScope";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -542,7 +560,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = HUYKA6BQUX;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = PowerScope;
+				INFOPLIST_KEY_CFBundleDisplayName = "CJ's PowerScope";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

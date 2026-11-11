@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/make-icon.py; edit that, not this. Themed icon: the same mark in one color; Android tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M54.00,32.88 A21.12,21.12 0 1 1 33.20,50.33" android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="2.39" android:strokeLineCap="round" />
+    <path android:pathData="M56.28,42.40 L46.66,55.62 L53.18,55.62 L51.39,65.60 L61.34,51.91 L54.82,51.91 Z" android:fillColor="#FFFFFFFF"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="0.84" android:strokeLineJoin="round" />
+</vector>

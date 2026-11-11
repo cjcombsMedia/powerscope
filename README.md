@@ -1,4 +1,8 @@
-# PowerScope
+# CJ's PowerScope
+
+The app is called **CJ's PowerScope** wherever people see it (Finder, the home screen, the launcher,
+the card's header and menus). The repo, bundle IDs, the Android package and the process name keep
+the short name, PowerScope, so nothing stored or trusted under those is lost.
 
 Power-flow monitors with one design, built natively for each platform:
 
@@ -26,6 +30,17 @@ in but not charging. Click it and a card pours out of the icon, genie style, sho
 
 No Dock icon, no sandbox, no network calls, no analytics, no third-party code.
 
+## Name and icon
+
+People see **CJ's PowerScope**; the code, bundle IDs and process keep **PowerScope**. The icon is
+CJ's standard: a black gradient tile, the charge ring in white outline and a yellow bolt. All of it
+is drawn by one script, which writes the Icon Composer document for Mac and iPhone, the Android
+adaptive icon (with a themed layer) and the numbers for the small in-app icon:
+
+```bash
+python3 -I tools/make-icon.py
+```
+
 ## Install on a Mac
 
 See [INSTALL.md](INSTALL.md). The short version, in the repo folder:
@@ -44,7 +59,7 @@ Paste this to Claude Code on another Mac:
 Open `PowerScope.xcodeproj` and press Run, or:
 
 ```bash
-./build.sh            # Release build into build/PowerScope.app
+./build.sh            # Release build into build/PowerScope.app (installs as "CJ's PowerScope.app")
 ./build.sh --install  # also copies it to /Applications and launches it
 ```
 

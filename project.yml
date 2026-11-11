@@ -26,6 +26,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cjcombs.powerscope
+        # The executable stays "PowerScope" (top, sample, pkill); people see "CJ's PowerScope" (Info.plist).
         PRODUCT_NAME: PowerScope
         INFOPLIST_FILE: PowerScope/Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
@@ -41,6 +42,10 @@ targets:
       - path: PowerScope/Power/PowerSnapshot.swift
       - path: PowerScope/Support/Format.swift
       - path: PowerScope/Support/Palette.swift
+      - path: PowerScope/Support/BrandMark.swift
+      - path: PowerScope/Support/BrandMarkGeometry.swift
+      # One Icon Composer document for both apps (written by tools/make-icon.py).
+      - path: PowerScope/Resources/AppIcon.icon
       - path: PowerScope/Views/RollingText.swift
       - path: PowerScope/Views/BatteryGauge.swift
       - path: PowerScope/Views/Tiles.swift
@@ -57,7 +62,7 @@ targets:
         OTHER_LDFLAGS: ["-framework", "IOKit"]
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: PowerScope
+        INFOPLIST_KEY_CFBundleDisplayName: "CJ's PowerScope"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
