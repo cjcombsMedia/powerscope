@@ -4,7 +4,8 @@
 # points at the Command Line Tools.
 #
 #   ./install-mac.sh            build and install what's checked out
-#   ./install-mac.sh --pull     pull the latest main first (needs a clean checkout)
+#   ./install-mac.sh --pull     switch to main and pull it first, from TANSTAFL (then GitHub) through
+#                               ghx when installed (needs a clean checkout)
 #   ./install-mac.sh --android  also build the Android app and install it on the connected phone
 #   ./install-mac.sh --ios      also build the iPhone app and install it on the connected iPhone
 #
@@ -24,6 +25,17 @@ done
 
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 
+# The highest-priority ghx account (the order `ghx accounts` lists: TANSTAFL, then GitHub
+# personal, then work) that has a remote in the clone at $1. Prints nothing if none does.
+# Same function as CJ's MacTools' install-mac.sh.
+pull_account() {  # $1 = clone folder
+  local mapped a
+  mapped=$(cd "$1" && ghx status 2>/dev/null | awk '/^REMOTE +ACCOUNT/ {t=1; next} t && NF >= 3 {print $2}')
+  for a in $(ghx accounts 2>/dev/null | awk 'NR > 1 && NF >= 3 && $1 !~ /^•/ {print $1}'); do
+    if printf '%s\n' "$mapped" | grep -qx "$a"; then echo "$a"; return 0; fi
+  done
+}
+
 if [[ $PULL == 1 ]]; then
     step "Pulling the latest main"
     if [[ -n "$(git status --porcelain)" ]]; then
@@ -31,10 +43,20 @@ if [[ $PULL == 1 ]]; then
         git status --short >&2
         exit 1
     fi
+    [[ "$(git rev-parse --abbrev-ref HEAD)" == main ]] || { echo "Switching to main"; git switch --quiet main; }
     if command -v ghx >/dev/null 2>&1; then
-        ghx pull personal
+        account=$(pull_account .)
+        if [[ -z "$account" ]]; then
+            echo "This clone has no remote for any ghx account (ghx status shows them). Add one: ghx link tanstafl cj/powerscope" >&2
+            exit 1
+        fi
+        echo "Pulling main from $account"
+        ghx pull "$account" main --ff-only
     else
-        git pull --ff-only
+        # Plain git: origin when there is one (git clone names it that), else the first remote.
+        remote=origin
+        git remote | grep -qx origin || remote=$(git remote | head -1)
+        git pull --ff-only "$remote" main
     fi
 fi
 
