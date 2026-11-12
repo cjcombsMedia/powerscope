@@ -5,6 +5,11 @@ The repo, the bundle ID (`com.cjcombs.powerscope`) and the process name (`PowerS
 name; the app you see is called "CJ's PowerScope".
 Everything builds from this repo; there are no prebuilt downloads.
 
+Repos (both private): `cj/powerscope` on TANSTAFL (`tanstafl.devservers1313.space`, the source)
+and `github.com/cjcombsMedia/powerscope` (the second copy). The easiest way on any Mac: CJ's
+MacTools → App Updater → CJ's PowerScope → **Install** (or **Update**). It clones from TANSTAFL
+and runs the same script as below.
+
 ## What you need
 
 - **Mac app:** macOS 14 or later and Xcode 27 (the App Store build). Nothing else; the app is
@@ -13,17 +18,19 @@ Everything builds from this repo; there are no prebuilt downloads.
   in `project.yml` (automatic signing).
 - **Android app (optional):** Android Studio's SDK with `adb`, and a phone on Android 9 or later
   connected with USB debugging on.
-- **GitHub access:** CJ's `ghx` wrapper picks the right account. Without it, plain `git` with the
-  personal key works too.
+- **Repo access:** CJ's `ghx` wrapper with the `tanstafl` account (or `personal` for the GitHub
+  copy). Without it, plain `git` with the GitHub personal key works too.
 
 ## First install on a new Mac
 
 ```bash
-ghx clone personal cjcombsMedia/powerscope ~/CLAUDE/Projects/powerscope
+ghx clone tanstafl cj/powerscope ~/CLAUDE/Projects/powerscope
 cd ~/CLAUDE/Projects/powerscope
+ghx link personal cjcombsMedia/powerscope
 ./install-mac.sh
 ```
 
+With `ghx` but no TANSTAFL account yet: `ghx clone personal cjcombsMedia/powerscope ~/CLAUDE/Projects/powerscope`.
 Without `ghx`: `git clone git@github.com:cjcombsMedia/powerscope.git ~/CLAUDE/Projects/powerscope`
 and then the same `./install-mac.sh`.
 
@@ -40,8 +47,9 @@ In the repo folder:
 ./install-mac.sh --pull
 ```
 
-`--pull` refuses to run over uncommitted changes, pulls `main` with the right account, then builds
-and installs. Add `--ios` or `--android` to update a connected phone at the same time.
+`--pull` refuses to run over uncommitted changes, switches to `main` and pulls it through `ghx`
+from the highest-priority account the clone has a remote for (TANSTAFL first, then GitHub
+personal; plain git from `origin` without `ghx`), then builds and installs. Add `--ios` or `--android` to update a connected phone at the same time.
 
 ## Checking it worked
 
