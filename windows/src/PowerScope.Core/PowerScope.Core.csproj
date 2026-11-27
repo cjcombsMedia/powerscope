@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Everything that isn't drawing: the reading model, the Windows power readers, the phase logic,
+       formatting and the animation math. No UI, so the tests use it directly. -->
+  <PropertyGroup>
+    <TargetFramework>$(WindowsTargetFramework)</TargetFramework>
+    <RootNamespace>PowerScope.Core</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+    <Platforms>x64;ARM64;AnyCPU</Platforms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PowerScope.Core.Tests" />
+    <InternalsVisibleTo Include="PowerScope" />
+  </ItemGroup>
+
+</Project>
