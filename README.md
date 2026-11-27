@@ -8,7 +8,8 @@ Power-flow monitors with one design, built natively for each platform:
 
 - **macOS** (this folder): a menu bar app, Swift + AppKit + SwiftUI. Described below.
 - **Android** ([`android/`](android/)): the same card as a phone app, Kotlin + Jetpack Compose. See [Android](#android).
-- iOS and Windows: planned.
+- **Windows** ([`windows/`](windows/)): the same card from the notification area, C# + WinUI 3 + Win2D. See [Windows](#windows).
+- **iPhone** ([`PowerScopeiOS/`](PowerScopeiOS/)): see *iPhone app*.
 
 ## macOS
 
@@ -293,3 +294,51 @@ All battery access is in [`PowerReader.kt`](android/app/src/main/java/com/cjcomb
 
 Android gives apps no charger wattage, no system draw, no port identity and no list of devices
 being charged, so those tiles say **"Not available on this phone"** rather than inventing a zero.
+
+## Windows
+
+[`windows/`](windows/) holds the Windows app: the Mac card ported number for number to C#, WinUI 3
+(Windows App SDK 2.7) and Win2D, for Windows 11. A colored battery in the notification area (bolt while
+charging, plug while plugged in and not charging, the percentage inside it if you like) pours the card
+out of the icon with the same genie, or the spring. The card has the same sections, colors, rolling
+digits, gauge spring, flow dots, LIVE pulse and settings; it sits on Windows' own Acrylic with the Mac's
+20-point corners. Text is Segoe UI Variable (SF Pro can't ship on Windows) spaced like SF Pro, and
+symbols are Segoe Fluent Icons or drawn to match the SF Symbols.
+
+```powershell
+.\install-windows.ps1          # build what's checked out, install for this user, start it
+.\install-windows.ps1 -Pull    # pull main from TANSTAFL first
+.\check.ps1                    # lint, build, test, and render every screen offscreen
+```
+
+`PowerScope.exe --debug-render <folder>` draws the card in six power states (light and dark), the
+settings page, every tray icon at 100-200% scale, five genie frames and the app icon as PNG/ICO files,
+with no window on screen. `--open` pops the card at launch.
+
+**Hiding Windows' battery icon.** Windows doesn't let an app replace its battery icon in place, but it
+has a documented per-user setting that removes it: the policy "Remove the battery meter" (`HideSCAPower`).
+Settings > Taskbar > **Hide the Windows battery icon** turns it on or off; Windows applies it when
+Explorer restarts, which the **Restart Explorer now** link does. PowerScope's battery is then the only one.
+
+**Power use.** With the card closed, the tray icon is event-driven (plug, unplug, battery % and status
+notices) with a slow 10 s read for charge-state changes, and the process runs in Windows' EcoQoS
+("Efficiency mode"). The card reads at the Settings interval while open, draws frames only while
+something moves (45 per second for the flow dots, over a cached still layer), and stops everything when
+the screens go off, the session locks or the PC sleeps; after wake it waits a random 1-5 s. Pauses and
+resumes are logged to `%LOCALAPPDATA%\CJ's PowerScope\power.log`.
+
+### Where every Windows number comes from
+
+All reads are in [`windows/src/PowerScope.Core/Power/`](windows/src/PowerScope.Core/Power/).
+
+| Shown as | Source |
+|---|---|
+| Charge %, plugged in, time left | `GetSystemPowerStatus` (what the Windows battery icon shows) |
+| Battery W (+ in / - out), volts | `IOCTL_BATTERY_QUERY_STATUS` `Rate` (mW) and `Voltage` (mV), per battery |
+| Health, capacities | `IOCTL_BATTERY_QUERY_INFORMATION`: full-charge / design capacity, in **mWh** (Windows' unit) |
+| Cycles, temperature | The same IOCTL's `CycleCount` and `BatteryTemperature`, when the firmware reports them (this ROG doesn't) |
+| System W on battery | The battery's discharge rate (the battery is the only supply) |
+| CPU package W | `\Energy Meter(*_PKG)\Power` (RAPL through Windows' Energy Metering Interface) |
+| Apps using the most energy | Each process's share of all CPU time (`NtQuerySystemInformation`), times the package watts; WebView2 and console hosts count for the app that started them |
+| Time to full | (full - remaining) / charge rate |
+| Adapter input W, charger rating, port, devices powered | **Not available**: Windows has no public API for them. The card says "Not available on this PC". |

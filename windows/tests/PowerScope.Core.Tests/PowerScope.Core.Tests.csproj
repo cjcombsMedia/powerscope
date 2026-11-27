@@ -1,0 +1,14 @@
+<Project Sdk="MSTest.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>$(WindowsTargetFramework)</TargetFramework>
+    <Platforms>x64;ARM64;AnyCPU</Platforms>
+    <!-- Test names read as sentences; the underscores are deliberate. -->
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PowerScope.Core\PowerScope.Core.csproj" />
+  </ItemGroup>
+
+</Project>

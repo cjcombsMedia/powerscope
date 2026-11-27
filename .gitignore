@@ -56,3 +56,12 @@ android/*.iml
 android/app/*.iml
 *.apk
 *.aab
+
+# --- Windows (windows/) ---
+windows/**/bin/
+windows/**/obj/
+windows/artifacts/
+windows/TestResults/
+windows/**/TestResults/
+*.user
+.vs/

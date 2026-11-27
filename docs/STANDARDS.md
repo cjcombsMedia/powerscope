@@ -110,6 +110,46 @@ Checked 2026-11-10. The spec is CJ's standard for all of his apps; the same look
 | In-app icon | `BrandMark` (SwiftUI, Mac and iPhone) draws the same tile, ring and bolt from `BrandMarkGeometry.swift`, which the script writes. Android's header draws the launcher's own foreground layer on the gradient tile | `tools/make-icon.py` | Replaces the SF Symbol bolt on a teal-blue square. A hairline border keeps the black tile's edge on a dark card; the ring's stroke has a 1.1 pt floor at 24 pt. |
 | Menu bar icon | Unchanged: the battery glyph, drawn in the menu bar's own text colour | — | CJ's rule keeps menu bar icons out of the brand colours. |
 
+## Windows app (windows/, iteration 21)
+
+Checked 2026-11-26. Same stack as CJ's Tools for Windows on this laptop, so the two apps build the same way.
+
+| Item | In use | Source | Checked |
+|---|---|---|---|
+| .NET SDK | **10.0.404**, pinned in the repo-root `global.json` (roll forward within 10.0 feature bands) | .NET 10 is the LTS release; winget `Microsoft.DotNet.SDK.10` | 2026-11-26 |
+| C# | 14 (`LangVersion latest`), nullable on, every analyzer warning an error (`AnalysisLevel latest-recommended`) | | 2026-11-26 |
+| Target | `net10.0-windows10.0.26100.0`, minimum Windows 11 22H2 (10.0.22621) | | 2026-11-26 |
+| Windows App SDK (WinUI 3) | **2.7.0**, unpackaged and self-contained | [Windows App SDK 2.0 release notes](https://learn.microsoft.com/windows/apps/windows-app-sdk/release-notes/windows-app-sdk-2-0) | 2026-11-26 |
+| Win2D | **Microsoft.Graphics.Win2D 1.4.0** (depends on Microsoft.WindowsAppSDK.WinUI ≥ 1.8.260204000, so 2.7 qualifies) | [NuGet](https://www.nuget.org/packages/Microsoft.Graphics.Win2D) | 2026-11-26 |
+| MSTest | MSTest.Sdk 4.5.3 on Microsoft.Testing.Platform (`"test": {"runner": "Microsoft.Testing.Platform"}` in `global.json`) | [dotnet test with MTP](https://learn.microsoft.com/dotnet/core/testing/unit-testing-with-dotnet-test) | 2026-11-26 |
+| Test machine | ASUS ROG Strix G513QY (Ryzen 9 5900HX), Windows 11 Pro 26H2 build 26300.10075, 90 Wh battery | `Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion` | 2026-11-26 |
+
+### Windows APIs used, and why
+
+| API | Used for | Doc |
+|---|---|---|
+| `GetSystemPowerStatus` | Charge %, plugged in, time left: the same numbers the Windows battery icon shows; Energy Saver flag | [GetSystemPowerStatus](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-getsystempowerstatus) |
+| `IOCTL_BATTERY_QUERY_STATUS` / `_INFORMATION` (SetupDi, battery class GUID) | Live battery watts (signed `Rate`, mW), voltage, remaining/full/design capacity (mWh), cycle count and temperature where the firmware reports them | [Battery information](https://learn.microsoft.com/windows/win32/power/battery-information), [IOCTL_BATTERY_QUERY_STATUS](https://learn.microsoft.com/windows/win32/power/ioctl-battery-query-status) |
+| Energy Meter performance counters (`\Energy Meter(*)\Power`, PDH) | The processor package's watts (RAPL), shown as "CPU package only" when Windows can't measure the whole PC | [Energy Metering Interface](https://learn.microsoft.com/windows-hardware/drivers/powermeter/energy-meter-interface) |
+| `NtQuerySystemInformation(SystemProcessInformation)` | Every process's CPU time in one call, no handles; the package watts are split by CPU share for the "most energy" list | [NtQuerySystemInformation](https://learn.microsoft.com/windows/win32/api/winternl/nf-winternl-ntquerysysteminformation) |
+| `Shell_NotifyIconW` v4, `Shell_NotifyIconGetRect` | The tray battery and where the genie aims | [Shell_NotifyIconW](https://learn.microsoft.com/windows/win32/api/shellapi/nf-shellapi-shell_notifyiconw) |
+| `RegisterPowerSettingNotification` (AC/DC, battery %, console display state, power saving, Energy Saver), `WM_POWERBROADCAST` (suspend, resume, status change) | Event-driven plug/unplug and battery updates; screens off; sleep and wake | [RegisterPowerSettingNotification](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-registerpowersettingnotification), [Power setting GUIDs](https://learn.microsoft.com/windows/win32/power/power-setting-guids) |
+| `WTSRegisterSessionNotification` | Lock, unlock and user switching pause and resume everything | [WTSRegisterSessionNotification](https://learn.microsoft.com/windows/win32/api/wtsapi32/nf-wtsapi32-wtsregistersessionnotification) |
+| `SetProcessInformation(ProcessPowerThrottling)` | EcoQoS ("Efficiency mode") whenever the card is closed: the counterpart of App Nap | [SetProcessInformation](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-setprocessinformation) |
+| `SystemBackdropElement` + `DesktopAcrylicBackdrop` (Windows App SDK 2.0+) | Real Acrylic behind the card's rounded shape: the Mac card's behind-window vibrancy | [Apply a system backdrop to any XAML element](https://learn.microsoft.com/windows/apps/develop/ui/system-backdrops#apply-a-system-backdrop-to-any-xaml-element) |
+| Custom `SystemBackdrop` with a transparent system-compositor brush, DWM blur-behind with an empty region, `WS_POPUP` | A see-through, frameless window, so the card keeps its 20-point corners and soft shadow, and the genie can reach the icon | [DwmEnableBlurBehindWindow](https://learn.microsoft.com/windows/win32/api/dwmapi/nf-dwmapi-dwmenableblurbehindwindow), [DWMWA_WINDOW_CORNER_PREFERENCE](https://learn.microsoft.com/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute) |
+| Microsoft.UI.Composition keyframe animations (`Offset`, `Size`, `Opacity`, `Scale`) on Win2D drawing surfaces | The genie and spring run in the compositor with precomputed keyframes, like the Mac's Core Animation version | [Composition animations](https://learn.microsoft.com/windows/uwp/composition/composition-animation) |
+| Policy **"Remove the battery meter"** (`HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\HideSCAPower` = 1) | Settings › Taskbar › "Hide the Windows battery icon"; applies when Explorer restarts | [Policy CSP ADMX_Taskbar/HideSCAPower](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-admx-taskbar#hidescapower) (Windows 11 21H2 and later, user scope) |
+| Per-user Run key | Launch at sign-in (Task Manager's Startup apps page can turn it off too) | | 
+
+### Where the Windows standard differed from what I'd have assumed
+
+- **Windows has no public reading of the adapter's input watts, its rating, or which port is charging.** On the adapter the card says "Not available on this PC" for those, exactly as the Mac app does on Intel Macs, and shows the CPU package's own meter labeled as such.
+- **WinUI 3 finally has element-level Acrylic** (`SystemBackdropElement`, Windows App SDK 2.0, April 2026), which is what makes a rounded vibrancy card possible without a window-sized backdrop.
+- **This laptop's battery doesn't report cycle count or temperature** (the IOCTLs succeed with 0 / fail); the card says so rather than showing 0.
+- **There is no public thermal-state API for desktop apps**, so on Windows only Energy Saver triggers "shedding load" (the Mac also sheds on heat).
+- **SF Pro and SF Symbols can't ship on Windows.** Text uses Segoe UI Variable (Windows' system font, optical sizes) with SF Pro's line spacing; symbols use Segoe Fluent Icons where Windows has the same symbol and drawn paths for the rest (plug, batteries, bolt, hourglass, thermometer).
+
 ## External services
 
-None. No network calls, no analytics, no third-party packages.
+None. No network calls, no analytics. The Windows app uses Microsoft packages only (Windows App SDK, Win2D).

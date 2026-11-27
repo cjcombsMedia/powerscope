@@ -1,6 +1,7 @@
 # Installing CJ's PowerScope
 
-CJ's PowerScope is a menu bar power monitor for the Mac, with companion apps for iPhone and Android.
+CJ's PowerScope is a menu bar power monitor for the Mac, with companion apps for iPhone and Android,
+and the same card for Windows 11 from the notification area (see *Windows* below).
 The repo, the bundle ID (`com.cjcombs.powerscope`) and the process name (`PowerScope`) keep the short
 name; the app you see is called "CJ's PowerScope".
 Everything builds from this repo; there are no prebuilt downloads.
@@ -69,3 +70,38 @@ personal; plain git from `origin` without `ghx`), then builds and installs. Add 
   and launches it. Trust the developer profile on the phone the first time if iOS asks.
 - **Android:** `./install-mac.sh --android` (or `android/build.sh --install`) builds the debug APK
   and installs it over `adb`.
+
+## Windows
+
+**What it needs:** Windows 11 (22H2 or later), x64 or Arm64; Git with SSH access to TANSTAFL
+(`git@forgejo-tanstafl:cj/PowerScope.git`); the .NET 10 SDK (`winget install Microsoft.DotNet.SDK.10`).
+No Visual Studio and no administrator rights: the Windows App SDK and .NET runtime go inside the app folder.
+
+First install:
+
+```powershell
+git clone git@forgejo-tanstafl:cj/PowerScope.git "D:\CLAUDE PROJECTS\Power-Scope"
+```
+
+```powershell
+cd "D:\CLAUDE PROJECTS\Power-Scope"; .\install-windows.ps1
+```
+
+The script builds a Release copy, quits a running copy (`PowerScope.exe --quit`), installs to
+`%LOCALAPPDATA%\Programs\CJ's PowerScope`, adds **CJ's PowerScope** to the Start menu, writes a receipt to
+`%LOCALAPPDATA%\CJ Apps\receipts\com.cjcombs.powerscope.json` and starts it. If PowerShell refuses to run
+scripts, use `powershell -ExecutionPolicy Bypass -File .\install-windows.ps1`.
+
+Updating: `.\install-windows.ps1 -Pull` (fast-forwards `main` from TANSTAFL; refuses over uncommitted
+changes or from another branch).
+
+Checking it worked:
+
+1. A colored battery appears in the notification area. Windows puts new icons in the overflow (**^**)
+   at first: drag it onto the taskbar, or turn it on under Settings > Personalization > Taskbar >
+   Other system tray icons.
+2. Click it: the card pours up out of the icon. Shift-click for slow motion. Right-click for the menu.
+3. To show only PowerScope's battery: card > gear > Taskbar > **Hide the Windows battery icon**, then
+   **Restart Explorer now**.
+4. Removing it: Quit from the menu, turn off Launch at sign-in and the hide switch first, then delete
+   `%LOCALAPPDATA%\Programs\CJ's PowerScope`, the Start menu shortcut and `%LOCALAPPDATA%\CJ's PowerScope`.
