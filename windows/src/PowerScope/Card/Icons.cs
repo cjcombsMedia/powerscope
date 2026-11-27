@@ -49,6 +49,8 @@ internal sealed class Icons(ICanvasResourceCreator device)
     private const string FluentFont = "Segoe Fluent Icons";
     private readonly Dictionary<(Icon, float), CanvasGeometry> _geometry = [];
     private readonly Dictionary<float, CanvasTextFormat> _fluent = [];
+    private readonly Dictionary<(char, float), CanvasTextLayout> _glyphs = [];
+    private readonly Dictionary<(Color, Color), CanvasLinearGradientBrush> _brushes = [];
 
     /// <summary>Width the symbol takes at this size, for laying out a row.</summary>
     public static float Width(Icon icon, float size) => icon switch
@@ -75,15 +77,24 @@ internal sealed class Icons(ICanvasResourceCreator device)
         {
             return;
         }
-        using var brush = new CanvasLinearGradientBrush(ds, top, bottom)
+        if (!_brushes.TryGetValue((top, bottom), out var brush) || brush.Device != ds.Device)
         {
-            StartPoint = new Vector2(cx, cy - size * 0.55f),
-            EndPoint = new Vector2(cx, cy + size * 0.55f),
-        };
+            brush = new CanvasLinearGradientBrush(ds, top, bottom);
+            if (_brushes.Count > 64)
+            {
+                _brushes.Clear();
+            }
+            _brushes[(top, bottom)] = brush;
+        }
+        brush.StartPoint = new Vector2(cx, cy - size * 0.55f);
+        brush.EndPoint = new Vector2(cx, cy + size * 0.55f);
         if (Glyph(icon) is char glyph)
         {
-            var format = Fluent(size);
-            using var layout = new CanvasTextLayout(ds, glyph.ToString(), format, 1000, 1000);
+            if (!_glyphs.TryGetValue((glyph, size), out var layout))
+            {
+                layout = new CanvasTextLayout(ds, glyph.ToString(), Fluent(size), 1000, 1000);
+                _glyphs[(glyph, size)] = layout;
+            }
             var b = layout.DrawBounds;
             ds.DrawTextLayout(layout, cx - (float)(b.X + b.Width / 2), cy - (float)(b.Y + b.Height / 2), brush);
             return;

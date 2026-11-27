@@ -50,7 +50,11 @@ internal sealed partial class CardScene
         var chart = new Rect(ix, chartY, iw, 38);
         if (_ds is { } ds)
         {
-            DrawChart(ds, chart, history, peak);
+            // Redrawn only when a sample is added (or the look changes).
+            string key = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{history.Count}|{(history.Count > 0 ? history[^1].Date.Ticks : 0)}|{(history.Count > 0 ? history[0].Date.Ticks : 0)}|{Theme.IsDark}|{chart.Width:0}");
+            Cached(ds, "chart", key, new Rect(chart.X - 4, chart.Y - 4, chart.Width + 8, chart.Height + 8),
+                s => DrawChart(s, chart, history, peak));
         }
         if (history.Count < 2)
         {
@@ -188,7 +192,8 @@ internal sealed partial class CardScene
             return h;
         }
         double peak = top[0].Watts;
-        using var clip = _ds?.CreateLayer(1, new Rect(x, cy - 2, ContentWidth, shownRowsH + 4));
+        // Clip only while the list's height is easing to a new row count.
+        using var clip = Math.Abs(shownRowsH - rowsH) > 0.5f ? _ds?.CreateLayer(1, new Rect(x, cy - 2, ContentWidth, shownRowsH + 4)) : null;
         foreach (var app in top)
         {
             double fraction = peak > 0 ? app.Watts / peak : 0;
@@ -218,7 +223,7 @@ internal sealed partial class CardScene
         float cy = y + rowH / 2;
         // Fades in when it joins the list.
         double appear = Anim.Value("row-in-" + app.Key, 1, Motion.NumberChange, from: 0);
-        using var layer = _ds?.CreateLayer((float)appear);
+        using var layer = appear < 1 ? _ds?.CreateLayer((float)appear) : null;
         if (_ds is { } ds)
         {
             if (app.Icon is { } bitmap)
@@ -255,8 +260,8 @@ internal sealed partial class CardScene
         float barRight = wattsLeft - 8;
         float barLeft = barRight - 48;
         Capsule(new Rect(barLeft, cy - 2, 48, 4), Theme.Ink_(0.07));
-        double shown = Anim.Value("row-bar-" + app.Key, fraction, Motion.NumberChange);
-        Capsule(new Rect(barLeft, cy - 2, Math.Max(3, 48 * shown), 4), Theme.WithAlpha(tint, 0.85));
+        // Like the Mac, the bar steps to each new share; only rows joining or leaving the list animate.
+        Capsule(new Rect(barLeft, cy - 2, Math.Max(3, 48 * fraction), 4), Theme.WithAlpha(tint, 0.85));
 
         var nameStyle = new TextStyle(11, Weight.Medium);
         float nameX = x + 16 + 8;

@@ -60,22 +60,21 @@ internal sealed partial class CardScene
         double batW = R.BatteryW ?? 0;
 
         bool flowing = (connected && inW is double i && i > 0.05) || (R.HasBattery && R.BatteryW is not null && Math.Abs(batW) > PowerSnapshot.IdleWatts);
-        if (flowing && !Anim.Frozen)
-        {
-            Continuous = true;
-        }
-        if (_dyn is { } ds)
+        bool batteryFlowing = Math.Abs(batW) > PowerSnapshot.IdleWatts && R.HasBattery;
+        bool inKnown = connected && inW is not null;
+        bool batKnown = R.BatteryW is not null && R.HasBattery;
+        var batColor = batW < 0 ? Theme.Discharge : Theme.Charge;
+        Moving(ds =>
         {
             if (!Anim.Frozen)
             {
                 _phases.Advance(Anim.Now, FlowPhases.Speed(inW ?? 0), FlowPhases.Speed(Math.Abs(batW)));
             }
-            DrawLink(ds, new Vector2(x0 + gap, ly), new Vector2(x1 - gap, ly), inW, Theme.Inflow, false, _phases.Adapter,
-                known: connected && inW is not null);
-            bool batteryFlowing = Math.Abs(batW) > PowerSnapshot.IdleWatts && R.HasBattery;
+            DrawLink(ds, new Vector2(x0 + gap, ly), new Vector2(x1 - gap, ly), inW, Theme.Inflow, false, _phases.Adapter, inKnown);
             DrawLink(ds, new Vector2(x1 + gap, ly), new Vector2(x2 - gap, ly), batteryFlowing ? Math.Abs(batW) : 0,
-                batW < 0 ? Theme.Discharge : Theme.Charge, batW < 0, _phases.Battery, known: R.BatteryW is not null && R.HasBattery);
-        }
+                batColor, batW < 0, _phases.Battery, batKnown);
+            return flowing && !Anim.Frozen;
+        });
 
         string adapterValue = !connected ? "unplugged" : R.IncomingW is double w ? Format.Watts(w) + " W" : "n/a";
         Node("node-adapter", x0, y, Icon.Plug, Theme.Inflow, connected, "Adapter", adapterValue);

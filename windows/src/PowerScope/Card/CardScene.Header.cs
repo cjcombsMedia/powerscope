@@ -23,7 +23,12 @@ internal sealed partial class CardScene
         float textH = Text.LineHeight(title) + Text.LineHeight(source);
         float h = Math.Max(Math.Max(24, textH), 26);
 
-        BrandMark.Draw(_ds, x, y + (h - 24) / 2, 24, Theme.IsDark, Theme);
+        if (_ds is { } brandDs)
+        {
+            float by = y + (h - 24) / 2;
+            Cached(brandDs, "brand", Theme.IsDark.ToString(), new Rect(x - 1, by - 1, 26, 26),
+                s => BrandMark.Draw(s, x, by, 24, Theme.IsDark, Theme));
+        }
         float tx = x + 24 + 9, ty = y + (h - textH) / 2;
         _text.Draw(_ds, BrandName, title, tx, ty, Theme.Primary);
         _text.Draw(_ds, SourceLine, source, tx, ty + Text.LineHeight(title), Theme.Secondary);
@@ -87,12 +92,21 @@ internal sealed partial class CardScene
             // phaseAnimator: rest → start (scale 0.5, opacity 0.9) → expand (scale 1.7, opacity 0) over 0.9 s.
             if (Anim.SinceTrigger("live-pulse", _in.SampleCount) is double since && since < 0.9 && !Anim.Frozen)
             {
-                Continuous = true;
-                double e = Core.Motion.Curves.EaseOut.Ease(since / 0.9);
-                float scale = (float)(0.5 + (1.7 - 0.5) * e);
-                double opacity = 0.9 * (1 - e);
-                _dyn?.DrawCircle(cx, cy, 6 * scale - 0.75f * scale, Theme.WithAlpha(Theme.Charge, opacity), 1.5f * scale);
-                _dyn?.FillCircle(cx, cy, 3, Theme.Charge);
+                double start = Anim.Now - since;
+                var charge = Theme.Charge;
+                Moving(ds =>
+                {
+                    double t = Anim.Now - start;
+                    if (t >= 0.9)
+                    {
+                        return false;
+                    }
+                    double e = Core.Motion.Curves.EaseOut.Ease(t / 0.9);
+                    float scale = (float)(0.5 + (1.7 - 0.5) * e);
+                    ds.DrawCircle(cx, cy, 6 * scale - 0.75f * scale, Theme.WithAlpha(charge, 0.9 * (1 - e)), 1.5f * scale);
+                    ds.FillCircle(cx, cy, 3, charge);
+                    return true;
+                });
             }
             _ds?.FillCircle(cx, cy, 3, Theme.Charge);
             _text.Draw(_ds, "LIVE", new TextStyle(9.5f, Weight.Bold, 0.6f), x + 22, y + (18 - Text.LineHeight(new TextStyle(9.5f))) / 2, Theme.Charge);
@@ -224,33 +238,39 @@ internal sealed partial class CardScene
         var center = new Vector2(x + 59, y + 59);
         const float radius = 53;
 
-        if (_ds is { } ds)
+        if (_ds is { } session)
         {
-            ds.DrawCircle(center, radius, Theme.Ink_(0.08), Line);
-            if (fraction > 0.004)
+            // The ring (track, glow and gradient arc) is drawn once per fill and color, then copied.
+            string key = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{fraction:0.0000}|{color}|{Theme.IsDark}");
+            var bounds = new Rect(x - 20, y - 20, 158, 158);
+            Cached(session, "ring", key, bounds, ds =>
             {
-                var arc = Arc(ds, center, radius, fraction);
-                var round = new CanvasStrokeStyle { StartCap = CanvasCapStyle.Round, EndCap = CanvasCapStyle.Round };
-                // Glow: the arc at half strength, blurred 7.
-                using (var list = new CanvasCommandList(ds))
+                ds.DrawCircle(center, radius, Theme.Ink_(0.08), Line);
+                if (fraction > 0.004)
                 {
-                    using (var s = list.CreateDrawingSession())
+                    var arc = Arc(ds, center, radius, fraction);
+                    var round = new CanvasStrokeStyle { StartCap = CanvasCapStyle.Round, EndCap = CanvasCapStyle.Round };
+                    // Glow: the arc at half strength, blurred 7.
+                    using (var list = new CanvasCommandList(ds))
                     {
-                        s.DrawGeometry(arc, Theme.WithAlpha(color, 0.5), Line, round);
+                        using (var s = list.CreateDrawingSession())
+                        {
+                            s.DrawGeometry(arc, Theme.WithAlpha(color, 0.5), Line, round);
+                        }
+                        using var blur = new GaussianBlurEffect { Source = list, BlurAmount = 3.5f, BorderMode = EffectBorderMode.Soft };
+                        ds.DrawImage(blur);
                     }
-                    using var blur = new GaussianBlurEffect { Source = list, BlurAmount = 3.5f, BorderMode = EffectBorderMode.Soft };
-                    ds.DrawImage(blur);
+                    ConicArc(ds, arc.Stroke(Line, round), center, color, fraction);
                 }
-                ConicArc(ds, arc.Stroke(Line, round), center, color, fraction);
-            }
+            });
         }
         if (state == PowerState.Charging && _in.Revealed && !_in.Snapshot && fraction > 0.03 && !Anim.Frozen)
         {
-            Continuous = true;
-        }
-        if (_dyn is { } dyn && state == PowerState.Charging && _in.Revealed && !_in.Snapshot)
-        {
-            ChargingSpark(dyn, center, radius, fraction);
+            Moving(ds =>
+            {
+                ChargingSpark(ds, center, radius, fraction);
+                return true;
+            });
         }
 
         // Digits, % and the state symbol, centered.

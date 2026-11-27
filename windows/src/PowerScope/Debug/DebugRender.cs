@@ -68,11 +68,61 @@ internal static class DebugRender
             };
             Save(device, settings, dark, Path.Combine(folder, $"settings-{(dark ? "dark" : "light")}.png"));
         }
+        Bench(device, new CardInputs { Reading = Charging(now), History = history, TopApps = apps, AppsWatts = 11.2, Version = "1.0.0", Now = now });
         TraySheet(device, Path.Combine(folder, "tray-icons.png"));
         GenieFrames(device, Charging(now), history, apps, folder);
         AppIcon(device, Path.Combine(folder, "AppIcon.ico"));
         Console.WriteLine($"Wrote card renders to {folder}");
         return 0;
+    }
+
+    /// <summary>
+    /// How long a frame takes on the CPU: full redraws (numbers rolling) and moving-only frames (flow dots
+    /// over the cached still image). Printed, not saved.
+    /// </summary>
+    private static void Bench(CanvasDevice device, CardInputs inputs)
+    {
+        var scene = new CardScene(device) { Theme = Theme.Dark };
+        float height = scene.Measure(inputs);
+        using var target = new CanvasRenderTarget(device, CardScene.WindowWidth, height, 96);
+        using var cache = new CanvasRenderTarget(device, CardScene.WindowWidth, height, 96);
+        const int frames = 120;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        for (int i = 0; i < frames; i++)
+        {
+            // A new reading every frame keeps the digits rolling: the worst case.
+            var changing = inputs with { Reading = inputs.Reading with { SystemLoadW = 30 + i % 10, IncomingW = 80 + i % 7 }, SampleCount = i };
+            using var ds = target.CreateDrawingSession();
+            scene.Draw(ds, changing, i / 60.0);
+        }
+        device.Trim();
+        double full = watch.Elapsed.TotalMilliseconds / frames;
+        using (var cs = cache.CreateDrawingSession())
+        {
+            scene.Draw(cs, inputs, 10, ScenePass.Static);
+        }
+        watch.Restart();
+        for (int i = 0; i < frames; i++)
+        {
+            using var ds = target.CreateDrawingSession();
+            ds.DrawImage(cache);
+            scene.Draw(ds, inputs, 10 + i / 45.0, ScenePass.Dynamic);
+        }
+        double moving = watch.Elapsed.TotalMilliseconds / frames;
+        watch.Restart();
+        for (int i = 0; i < frames; i++)
+        {
+            using var ds = target.CreateDrawingSession();
+            scene.Draw(ds, inputs, 20 + i / 60.0);
+        }
+        double still = watch.Elapsed.TotalMilliseconds / frames;
+        watch.Restart();
+        for (int i = 0; i < frames; i++)
+        {
+            scene.Measure(inputs);
+        }
+        double layout = watch.Elapsed.TotalMilliseconds / frames;
+        Console.WriteLine($"bench: rolling full frame {full:0.00} ms, still full frame {still:0.00} ms, layout only {layout:0.00} ms, moving-only frame {moving:0.00} ms (CPU side)");
     }
 
     /// <summary>

@@ -23,6 +23,15 @@ internal sealed class RollingText
 
     public void BeginFrame() => _seen.Clear();
 
+    /// <summary>
+    /// Set by the card for a still-image pass: characters in mid-roll are handed over as moving parts
+    /// (drawn each frame over the cached image) instead of being baked into it.
+    /// </summary>
+    public Action<Func<CanvasDrawingSession, bool>>? Record { get; set; }
+
+    /// <summary>Called when a character is mid-roll in an all-in-one pass, so frames keep coming.</summary>
+    public Action? Moving { get; set; }
+
     public void EndFrame()
     {
         foreach (string key in _states.Keys.Where(k => !_seen.Contains(k)).ToList())
@@ -88,9 +97,29 @@ internal sealed class RollingText
             foreach (var (ch, start) in slot.Departing)
             {
                 double e = anim.Frozen ? 1 : Curves.EaseInOut.Ease((now - start) / Duration);
-                if (e < 1)
+                if (e >= 1)
                 {
-                    anim.MarkBusy();
+                    continue;
+                }
+                if (Record is { } record)
+                {
+                    char c0 = ch;
+                    double s0 = start;
+                    float x0 = sx;
+                    record(dds =>
+                    {
+                        double ee = Curves.EaseInOut.Ease((anim.Now - s0) / Duration);
+                        if (ee >= 1)
+                        {
+                            return false;
+                        }
+                        DrawChar(dds, text, c0, style, x0, y - d * (float)ee, color, 1 - ee, BlurRadius * (float)ee);
+                        return true;
+                    });
+                }
+                else
+                {
+                    Moving?.Invoke();
                     DrawChar(ds, text, ch, style, sx, y - d * (float)e, color, 1 - e, BlurRadius * (float)e);
                 }
             }
@@ -100,9 +129,23 @@ internal sealed class RollingText
                 double e = anim.Frozen || double.IsNegativeInfinity(slot.ArriveStart)
                     ? 1
                     : Curves.EaseInOut.Ease((now - slot.ArriveStart) / Duration);
+                if (e < 1 && Record is { } record)
+                {
+                    // Still arriving: drawn by the replay, at rest once it lands, until the next still image has it.
+                    char c1 = current;
+                    double s1 = slot.ArriveStart;
+                    float x1 = sx;
+                    record(dds =>
+                    {
+                        double ee = Curves.EaseInOut.Ease((anim.Now - s1) / Duration);
+                        DrawChar(dds, text, c1, style, x1, y + d * (float)(1 - ee), color, ee, BlurRadius * (float)(1 - ee));
+                        return ee < 1;
+                    });
+                    continue;
+                }
                 if (e < 1)
                 {
-                    anim.MarkBusy();
+                    Moving?.Invoke();
                 }
                 DrawChar(ds, text, current, style, sx, y + d * (float)(1 - e), color, e, BlurRadius * (float)(1 - e));
             }
@@ -111,34 +154,54 @@ internal sealed class RollingText
         return width;
     }
 
-    private static void DrawChar(CanvasDrawingSession ds, Text text, char c, TextStyle style, float x, float y, Color color,
+    private void DrawChar(CanvasDrawingSession ds, Text text, char c, TextStyle style, float x, float y, Color color,
         double opacity, float blur)
     {
         if (opacity <= 0.003)
         {
             return;
         }
-        var faded = Theme.WithAlpha(color, opacity);
         var layout = text.Layout(c.ToString(), style);
         if (blur < 0.08f)
         {
-            ds.DrawTextLayout(layout, x, y, faded);
+            ds.DrawTextLayout(layout, x, y, Theme.WithAlpha(color, opacity));
             return;
         }
-        using var list = new CanvasCommandList(ds);
-        using (var inner = list.CreateDrawingSession())
+        // The blurred glyph, in ten steps of blur, drawn once and reused: a roll costs a bitmap copy per character.
+        int step = Math.Clamp((int)Math.Round(blur / BlurRadius * 10), 1, 10);
+        var key = (c, style, color, step, ds.Dpi);
+        if (!_blurred.TryGetValue(key, out var image))
         {
-            inner.DrawTextLayout(layout, 0, 0, faded);
+            if (_blurred.Count > 400)
+            {
+                foreach (var b in _blurred.Values)
+                {
+                    b.Dispose();
+                }
+                _blurred.Clear();
+            }
+            float sigma = BlurRadius * step / 10 * 0.5f;
+            float pad = MathF.Ceiling(sigma * 3);
+            var bounds = layout.LayoutBounds;
+            image = new CanvasRenderTarget(ds, (float)bounds.Width + 2 * pad, (float)bounds.Height + 2 * pad, ds.Dpi);
+            using (var list = new CanvasCommandList(ds))
+            {
+                using (var inner = list.CreateDrawingSession())
+                {
+                    inner.DrawTextLayout(layout, pad, pad, color);
+                }
+                using var effect = new GaussianBlurEffect { Source = list, BlurAmount = sigma, BorderMode = EffectBorderMode.Soft };
+                using var s = image.CreateDrawingSession();
+                s.Clear(Color.FromArgb(0, 0, 0, 0));
+                s.DrawImage(effect);
+            }
+            _blurred[key] = image;
         }
-        using var effect = new GaussianBlurEffect
-        {
-            Source = list,
-            BlurAmount = blur * 0.5f,
-            BorderMode = EffectBorderMode.Soft,
-            Optimization = EffectOptimization.Speed,
-        };
-        ds.DrawImage(effect, new Vector2(x, y));
+        float padOut = MathF.Ceiling(BlurRadius * step / 10 * 0.5f * 3);
+        ds.DrawImage(image, x - padOut, y - padOut, image.Bounds, (float)opacity);
     }
+
+    private readonly Dictionary<(char, TextStyle, Color, int, float), CanvasRenderTarget> _blurred = [];
 
     private sealed class Slot
     {

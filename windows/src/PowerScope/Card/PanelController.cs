@@ -90,11 +90,13 @@ internal sealed class PanelController
         bool was = _wantsShown;
         _wantsShown = false;
         _slowMotion = slow;
+        // Snapshot the card for the genie before PowerCoordinator stops the energy meter (which empties
+        // the app list), so the card leaves looking exactly as it was.
+        Reconcile();
         if (was)
         {
             VisibilityChanged?.Invoke(false, "card closed");
         }
-        Reconcile();
     }
 
     /// <summary>Closes at once, with no animation: the card's frame loop stops right away. Before sleep and when the screens go off.</summary>

@@ -104,8 +104,16 @@ internal sealed partial class CardScene
     // Per-frame state
     /// <summary>Where static parts draw: null when measuring, or in a dynamic-only pass.</summary>
     private CanvasDrawingSession? _ds;
-    /// <summary>Where moving parts draw (flow dots, the charging spark, the LIVE pulse): null in a static-only pass.</summary>
+    /// <summary>The session of an all-in-one pass, where moving parts draw straight away.</summary>
     private CanvasDrawingSession? _dyn;
+    private ScenePass _pass;
+    private double _settingsFade;
+    /// <summary>
+    /// The moving parts (flow dots, the charging spark, the LIVE pulse), recorded during a static pass with
+    /// their positions, and replayed each frame over the cached still image with no layout work at all.
+    /// Each returns whether it's still moving.
+    /// </summary>
+    private readonly List<Func<CanvasDrawingSession, bool>> _ops = [];
     private CardInputs _in = new();
     private PowerSnapshot R => _in.Reading;
 
@@ -125,9 +133,18 @@ internal sealed partial class CardScene
     /// </summary>
     public void Draw(CanvasDrawingSession ds, CardInputs inputs, double now, ScenePass pass = ScenePass.All)
     {
+        if (pass == ScenePass.Dynamic)
+        {
+            DrawDynamic(ds, now);
+            return;
+        }
         _in = inputs;
-        _ds = pass == ScenePass.Dynamic ? null : ds;
-        _dyn = pass == ScenePass.Static ? null : ds;
+        _pass = pass;
+        _ops.Clear();
+        Rolling.Record = pass == ScenePass.Static ? op => _ops.Add(op) : null;
+        Rolling.Moving = () => Continuous = true;
+        _ds = ds;
+        _dyn = pass == ScenePass.All ? ds : null;
         Hits.Clear();
         Continuous = false;
         NeedsClock = false;
@@ -145,15 +162,22 @@ internal sealed partial class CardScene
 
         // The dashboard always sets the card's size; settings fade in over it (opacity and a 6-point rise).
         double settings = Anim.Value("settings", inputs.ShowSettings ? 1 : 0, Motion.EaseInOut(0.25));
-        if (settings < 1)
+        _settingsFade = settings;
+        // Layers cost an offscreen surface each, so they're used only while the pages crossfade.
+        if (settings <= 0)
+        {
+            Dashboard(x, y, interactive: !inputs.ShowSettings);
+        }
+        else if (settings >= 1)
+        {
+            Settings(x, y, height - 2 * Padding, interactive: inputs.ShowSettings);
+        }
+        else
         {
             using (ds.CreateLayer((float)(1 - settings)))
             {
                 Dashboard(x, y, interactive: !inputs.ShowSettings);
             }
-        }
-        if (settings > 0)
-        {
             using (ds.CreateLayer((float)settings))
             {
                 Settings(x, y + (float)(1 - settings) * 6, height - 2 * Padding, interactive: inputs.ShowSettings);
@@ -175,12 +199,39 @@ internal sealed partial class CardScene
         _dyn = null;
         var hits = Hits.ToList();
         float dashboard = Dashboard(0, 0, interactive: false);
-        float settings = Settings(0, 0, 0, interactive: false);
+        // The settings page only matters while it's showing or fading.
+        float settings = _in.ShowSettings || _settingsFade > 0 ? Settings(0, 0, 0, interactive: false) : 0;
         Hits.Clear();
         Hits.AddRange(hits);
         _ds = ds;
         _dyn = dyn;
         return Math.Max(dashboard, settings) + 2 * Padding;
+    }
+
+    /// <summary>Replays the recorded moving parts at <paramref name="now"/>. Sets <see cref="Continuous"/>.</summary>
+    private void DrawDynamic(CanvasDrawingSession ds, double now)
+    {
+        Anim.Now = now;
+        bool moving = false;
+        foreach (var op in _ops)
+        {
+            moving |= op(ds);
+        }
+        Continuous = moving;
+    }
+
+    /// <summary>Something that moves every frame: drawn now in a full pass, recorded in a static pass.</summary>
+    private void Moving(Func<CanvasDrawingSession, bool> op)
+    {
+        if (_dyn is { } ds)
+        {
+            Continuous |= op(ds);
+        }
+        else if (_ds is not null && _pass == ScenePass.Static)
+        {
+            _ops.Add(op);
+            Continuous = true;
+        }
     }
 
     private Color LevelColor => Theme.Level(_in.Colors.Level(R.ChargePercent ?? 100));
@@ -203,7 +254,47 @@ internal sealed partial class CardScene
 
     private void DrawBackground(Rect card)
     {
-        var ds = _ds!;
+        // Drawn once per size, charge color and appearance; a frame only copies the bitmap.
+        var level = LevelColor;
+        string key = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{card.Height:0.0}|{level}|{Theme.IsDark}|{_in.Snapshot}");
+        var bounds = new Rect(0, 0, WindowWidth, card.Bottom + InsetBottom);
+        Cached(_ds!, "background", key, bounds, ds => DrawBackgroundNow(ds, card));
+    }
+
+    private readonly Dictionary<string, (string Key, CanvasRenderTarget Image)> _bitmaps = [];
+
+    /// <summary>
+    /// Draws <paramref name="draw"/> (in window coordinates) into a bitmap the first time, and copies the
+    /// bitmap after that until <paramref name="key"/> changes. Each slot holds one bitmap.
+    /// </summary>
+    private void Cached(CanvasDrawingSession ds, string slot, string key, Rect bounds, Action<CanvasDrawingSession> draw)
+    {
+        string fullKey = key + "|" + ds.Dpi.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (!_bitmaps.TryGetValue(slot, out var entry) || entry.Key != fullKey)
+        {
+            var size = new Windows.Foundation.Size(Math.Ceiling(bounds.Width), Math.Ceiling(bounds.Height));
+            var image = entry.Image is { } old && old.Size == size && old.Dpi == ds.Dpi
+                ? old
+                : new CanvasRenderTarget(ds, (float)size.Width, (float)size.Height, ds.Dpi);
+            if (!ReferenceEquals(image, entry.Image))
+            {
+                entry.Image?.Dispose();
+            }
+            using (var s = image.CreateDrawingSession())
+            {
+                s.Clear(Windows.UI.Color.FromArgb(0, 0, 0, 0));
+                s.Transform = Matrix3x2.CreateTranslation((float)-bounds.X, (float)-bounds.Y);
+                draw(s);
+            }
+            entry = (fullKey, image);
+            _bitmaps[slot] = entry;
+        }
+        ds.DrawImage(entry.Image, (float)bounds.X, (float)bounds.Y);
+    }
+
+    private void DrawBackgroundNow(CanvasDrawingSession ds, Rect card)
+    {
         bool dark = Theme.IsDark;
         var shape = CanvasGeometry.CreateRoundedRectangle(ds, card, CornerRadius, CornerRadius);
         if (_in.Snapshot)
@@ -223,7 +314,7 @@ internal sealed partial class CardScene
         else
         {
             // The live card sits on Acrylic: only its shadow is drawn here, outside the card's shape.
-            DrawLiveShadow(card, shape, dark);
+            DrawLiveShadow(ds, card, shape, dark);
         }
 
         // A faint wash of the charge color from behind the gauge.
@@ -238,9 +329,8 @@ internal sealed partial class CardScene
         ds.DrawGeometry(border, Theme.Ink_(dark ? 0.14 : 0.08), 0.5f);
     }
 
-    private void DrawLiveShadow(Rect card, CanvasGeometry shape, bool dark)
+    private void DrawLiveShadow(CanvasDrawingSession ds, Rect card, CanvasGeometry shape, bool dark)
     {
-        var ds = _ds!;
         using var list = new CanvasCommandList(ds);
         using (var s = list.CreateDrawingSession())
         {

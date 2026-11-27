@@ -325,7 +325,9 @@ notices) with a slow 10 s read for charge-state changes, and the process runs in
 ("Efficiency mode"). The card reads at the Settings interval while open, draws frames only while
 something moves (45 per second for the flow dots, over a cached still layer), and stops everything when
 the screens go off, the session locks or the PC sleeps; after wake it waits a random 1-5 s. Pauses and
-resumes are logged to `%LOCALAPPDATA%\CJ's PowerScope\power.log`.
+resumes are logged to `%LOCALAPPDATA%\CJ's PowerScope\power.log`. Measured on the ROG Strix (16 threads):
+with the card closed, 0.05% of one core and 62 MB; with it open, about 6% of one core (0.4% of the CPU).
+`POWERSCOPE_PERF=1` logs how many frames of each kind the card drew every 10 s.
 
 ### Where every Windows number comes from
 

@@ -36,6 +36,10 @@ internal sealed class CardWindow
     private Hit? _pressed;
     private Point? _pointer;
     private float _cardHeight;
+    // POWERSCOPE_PERF=1 logs how many frames of each kind were drawn every 10 s while the card is open.
+    private static readonly bool s_perf = Environment.GetEnvironmentVariable("POWERSCOPE_PERF") == "1";
+    private int _fullFrames, _staticFrames, _dynamicFrames;
+    private double _perfSince;
 
     public CardWindow(Func<CardInputs> inputs)
     {
@@ -223,6 +227,7 @@ internal sealed class CardWindow
                 cs.Clear(Windows.UI.Color.FromArgb(0, 0, 0, 0));
                 Scene.Draw(cs, inputs, now, ScenePass.Static);
             }
+            _staticFrames++;
             _cacheValid = !Scene.Anim.Busy;
             useCache = true;
         }
@@ -230,10 +235,18 @@ internal sealed class CardWindow
         {
             ds.DrawImage(_cache);
             Scene.Draw(ds, inputs, now, ScenePass.Dynamic);
+            _dynamicFrames++;
         }
         else
         {
             Scene.Draw(ds, inputs, now);
+            _fullFrames++;
+        }
+        if (s_perf && now - _perfSince >= 10)
+        {
+            Log.Write($"perf: {_fullFrames} full, {_staticFrames} cached-still, {_dynamicFrames} moving-only frames in {now - _perfSince:0} s");
+            _fullFrames = _staticFrames = _dynamicFrames = 0;
+            _perfSince = now;
         }
 
         if (Scene.Anim.Busy || Scene.Continuous)
