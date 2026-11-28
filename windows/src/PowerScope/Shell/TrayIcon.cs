@@ -95,7 +95,8 @@ internal sealed unsafe class TrayIcon : IDisposable
     public event Action<bool>? Clicked;
     public event Action? RightClicked;
     /// <summary>A second launch asked to open the card.</summary>
-    public event Action? OpenRequested;
+    /// <summary>A second launch asked for the card, with the place to open it beside (--anchor) when it gave one.</summary>
+    public event Action<Native.RECT?>? OpenRequested;
     /// <summary>The installer asked this copy to quit before replacing it.</summary>
     public event Action? QuitRequested;
     public event Action<SystemEvent>? SystemEventReceived;
@@ -223,7 +224,8 @@ internal sealed unsafe class TrayIcon : IDisposable
                 var copy = (Native.COPYDATASTRUCT*)lParam;
                 if (copy->dwData == CopyDataOpen)
                 {
-                    OpenRequested?.Invoke();
+                    Native.RECT? anchor = copy->cbData == sizeof(Native.RECT) && copy->lpData != null ? *(Native.RECT*)copy->lpData : null;
+                    OpenRequested?.Invoke(anchor);
                     return 1;
                 }
                 if (copy->dwData == CopyDataOpen + 1)

@@ -1,3 +1,4 @@
+using PowerScope.Core.Motion;
 using PowerScope.Shell;
 using Windows.Foundation;
 
@@ -170,7 +171,7 @@ internal sealed class PanelController
 
     private void Animate(Microsoft.Graphics.Canvas.CanvasRenderTarget image, Placement p, bool opening, Action handoff, Action completion)
     {
-        if (_style() == AnimationStyle.Genie)
+        if (_style() == AnimationStyle.Genie && !p.Beside)
         {
             double duration = (opening ? 0.38 : 0.34) * (_slowMotion ? 5 : 1);
             float far = p.TargetBelow ? CardScene.InsetTop : CardScene.InsetBottom - p.ClippedBottom;
@@ -199,11 +200,22 @@ internal sealed class PanelController
 
     // MARK: Layout
 
-    private readonly record struct Placement(Rect Frame, Point Target, bool TargetBelow, double Scale, float ClippedBottom);
+    /// <param name="Beside">The card is to the left or right of its anchor: the genie only pours up or down, so it springs instead.</param>
+    private readonly record struct Placement(Rect Frame, Point Target, bool TargetBelow, double Scale, float ClippedBottom, bool Beside = false);
 
-    /// <summary>Measures the card and places it next to the icon, inside the screen's work area.</summary>
+    /// <summary>
+    /// Something on the desktop to open beside instead of the tray icon (screen pixels): CJ's Tools' floating
+    /// battery item passes its place with --anchor. Cleared when the card is opened from the tray icon.
+    /// </summary>
+    public Native.RECT? Anchor { get; set; }
+
+    /// <summary>Measures the card and places it next to the icon (or the anchor), inside the screen's work area.</summary>
     private Placement Place()
     {
+        if (Anchor is { } a)
+        {
+            return PlaceAt(a);
+        }
         var icon = _iconRect();
         Native.POINT anchor;
         if (icon is { } r)
@@ -251,6 +263,37 @@ internal sealed class PanelController
             target = icon is null ? new Point(frame.X + width / 2, work.Y) : new Point(iconX, iconBottom - 4);
         }
         return new Placement(frame, target, below, scale, clipped);
+    }
+
+    /// <summary>Places the card below, above or beside <paramref name="a"/>, wherever it fits (see <see cref="CardAnchor"/>).</summary>
+    private Placement PlaceAt(Native.RECT a)
+    {
+        var center = new Native.POINT { X = a.Left + a.Width / 2, Y = a.Top + a.Height / 2 };
+        nint monitor = Native.MonitorFromPoint(center, 2 /* MONITOR_DEFAULTTONEAREST */);
+        var info = new Native.MONITORINFO { cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<Native.MONITORINFO>() };
+        Native.GetMonitorInfo(monitor, ref info);
+        double scale = Native.GetDpiForMonitor(monitor, 0, out uint dpi, out _) == 0 ? dpi / 96.0 : 1;
+        var work = new RectD(info.rcWork.Left / scale, info.rcWork.Top / scale, info.rcWork.Width / scale, info.rcWork.Height / scale);
+        var anchor = new RectD(a.Left / scale, a.Top / scale, a.Width / scale, a.Height / scale);
+
+        _contentHeight = _card.Scene.Measure(_inputs()) - CardScene.InsetTop - CardScene.InsetBottom;
+        var spot = CardAnchor.Place(anchor, work, CardScene.Width, _contentHeight);
+        double x = Math.Round(spot.X - CardScene.InsetLeading), top = Math.Round(spot.Y - CardScene.InsetTop);
+        double full = CardScene.InsetTop + _contentHeight + CardScene.InsetBottom;
+        switch (spot.Side)
+        {
+            case CardSide.Above:
+            {
+                // Cut the shadow room under the card at the item's top edge, so the window never covers the item.
+                double height = Math.Min(full, Math.Max(anchor.Top, spot.Y + _contentHeight) - top);
+                var frame = new Rect(x, top, CardScene.WindowWidth, Math.Ceiling(height));
+                return new Placement(frame, new Point(anchor.CenterX, anchor.Top + 4), true, scale, (float)(full - frame.Height));
+            }
+            case CardSide.Below:
+                return new Placement(new Rect(x, top, CardScene.WindowWidth, Math.Ceiling(full)), new Point(anchor.CenterX, anchor.Bottom - 4), false, scale, 0);
+            default:
+                return new Placement(new Rect(x, top, CardScene.WindowWidth, Math.Ceiling(full)), new Point(anchor.CenterX, anchor.CenterY), false, scale, 0, Beside: true);
+        }
     }
 
     /// <summary>The card's content grew or shrank (a row of apps arrived, a line wrapped): fit the window to it.</summary>

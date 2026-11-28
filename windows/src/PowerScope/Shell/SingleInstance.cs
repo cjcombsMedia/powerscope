@@ -46,8 +46,8 @@ internal static unsafe class SingleInstance
         s_mutex = null;
     }
 
-    /// <summary>Asks the running copy to open its card (or, with <paramref name="quit"/>, to quit).</summary>
-    public static void HandOff(bool quit)
+    /// <summary>Asks the running copy to open its card, beside <paramref name="anchor"/> if given (or, with <paramref name="quit"/>, to quit).</summary>
+    public static void HandOff(bool quit, Native.RECT? anchor = null)
     {
         nint target = 0;
         for (int attempt = 0; attempt < 20 && target == 0; attempt++)
@@ -63,7 +63,13 @@ internal static unsafe class SingleInstance
             return;
         }
         Native.AllowSetForegroundWindow(Native.ASFW_ANY);
+        var rect = anchor ?? default;
         var data = new Native.COPYDATASTRUCT { dwData = quit ? TrayIcon.CopyDataOpen + 1 : TrayIcon.CopyDataOpen };
+        if (!quit && anchor is not null)
+        {
+            data.cbData = (uint)sizeof(Native.RECT);
+            data.lpData = &rect;
+        }
         Native.SendMessage(target, Native.WM_COPYDATA, Environment.ProcessId, (nint)(&data));
     }
 }

@@ -27,3 +27,12 @@ This file follows the global project rule: one block per iteration, never rewrit
   ring/background/chart/badge, layers only while fading, rolling digits replayed over the still image).
 - **Measured:** card closed 0.05% of one core and 62 MB; card open ~6% of one core.
 - **Tokens / value:** counted in the iteration 21 row of docs/VALUE_RECEIPT.md (same session).
+
+## 2026-11-27 · Iteration 22 · Card beside CJ's Tools' battery
+
+- **Shipped:** `--anchor x,y,w,h` for the Windows app: the card opens below, above or beside the given
+  rectangle, inside the work area; a second launch hands the rectangle to the running copy.
+- **Numbers:** 1 file added (CardAnchor), 5 edited; 6 new tests (30 total); 1 build, 1 install.
+- **Tokens:** shared session with CJ's Tools iteration 09, counted in its receipt.
+- **Manual-equivalent:** ~2 h ESTIMATE (~$200); saved ~1.7 h, ~$170 ESTIMATE. Running: ~158.75 h saved,
+  ~$15,875 ESTIMATE.

@@ -293,3 +293,67 @@ public sealed class MotionTests
         Assert.AreEqual(20, last.Top, 1e-6);
     }
 }
+
+[TestClass]
+public sealed class CardAnchorTests
+{
+    private static readonly RectD Work = new(0, 0, 1920, 1080);
+    private const double W = 340, H = 420;
+
+    [TestMethod]
+    public void Item_at_the_top_opens_the_card_below_it()
+    {
+        var p = CardAnchor.Place(new RectD(1500, 0, 90, 30), Work, W, H);
+        Assert.AreEqual(CardSide.Below, p.Side);
+        Assert.AreEqual(30 + CardAnchor.Gap, p.Y);
+        Assert.AreEqual(1545 - W / 2, p.X);
+    }
+
+    [TestMethod]
+    public void Item_at_the_bottom_opens_the_card_above_it()
+    {
+        var p = CardAnchor.Place(new RectD(900, 1040, 90, 30), Work, W, H);
+        Assert.AreEqual(CardSide.Above, p.Side);
+        Assert.AreEqual(1040 - CardAnchor.Gap - H, p.Y);
+    }
+
+    [TestMethod]
+    public void Item_halfway_down_an_edge_opens_the_card_beside_it_toward_the_middle()
+    {
+        var left = CardAnchor.Place(new RectD(0, 500, 90, 30), Work, W, H);
+        Assert.AreEqual(CardSide.Right, left.Side);
+        Assert.AreEqual(90 + CardAnchor.Gap, left.X);
+        Assert.AreEqual(515 - H / 2, left.Y);
+
+        var right = CardAnchor.Place(new RectD(1830, 500, 90, 30), Work, W, H);
+        Assert.AreEqual(CardSide.Left, right.Side);
+        Assert.AreEqual(1830 - CardAnchor.Gap - W, right.X);
+    }
+
+    [TestMethod]
+    public void Card_stays_inside_the_work_area_in_a_corner()
+    {
+        var p = CardAnchor.Place(new RectD(1860, 0, 60, 30), Work, W, H);
+        Assert.AreEqual(CardSide.Below, p.Side);
+        Assert.AreEqual(1920 - CardAnchor.Margin - W, p.X);
+    }
+
+    [TestMethod]
+    public void Short_screen_with_no_room_above_or_below_uses_the_roomier_side()
+    {
+        var shortWork = new RectD(0, 0, 1920, 500);
+        var p = CardAnchor.Place(new RectD(300, 230, 90, 30), shortWork, W, H);
+        Assert.AreEqual(CardSide.Right, p.Side);
+        Assert.IsTrue(p.Y >= CardAnchor.Margin && p.Y + H <= 500 - CardAnchor.Margin + 0.001);
+    }
+
+    [TestMethod]
+    public void Anchor_text_reads_four_whole_numbers()
+    {
+        Assert.AreEqual((1546, 1, 120, 33), CardAnchor.Parse("1546,1,120,33"));
+        Assert.IsNull(CardAnchor.Parse("1546,1,120"));
+        Assert.IsNull(CardAnchor.Parse("a,b,c,d"));
+        Assert.IsNull(CardAnchor.Parse("0,0,0,10"));
+        Assert.IsNull(CardAnchor.Parse(null));
+    }
+}

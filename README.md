@@ -313,7 +313,9 @@ symbols are Segoe Fluent Icons or drawn to match the SF Symbols.
 
 `PowerScope.exe --debug-render <folder>` draws the card in six power states (light and dark), the
 settings page, every tray icon at 100-200% scale, five genie frames and the app icon as PNG/ICO files,
-with no window on screen. `--open` pops the card at launch.
+with no window on screen. `--open` pops the card at launch. `--open --anchor x,y,w,h` (screen pixels)
+opens it beside that rectangle instead of the tray icon: below it near the top of the screen, above it
+near the bottom, beside it halfway down an edge. CJ's Tools' floating battery item uses this.
 
 **Hiding Windows' battery icon.** Windows doesn't let an app replace its battery icon in place, but it
 has a documented per-user setting that removes it: the policy "Remove the battery meter" (`HideSCAPower`).

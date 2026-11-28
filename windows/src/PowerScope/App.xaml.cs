@@ -53,6 +53,10 @@ public partial class App : Application
         _tray.Clicked += slow =>
         {
             _power.UserIsHere();
+            if (!_panel.IsShown)
+            {
+                _panel.Anchor = null;   // from the tray icon: open beside it
+            }
             _panel.Toggle(slow);
         };
         _tray.RightClicked += () =>
@@ -60,9 +64,10 @@ public partial class App : Application
             _power.UserIsHere();
             ShowMenu();
         };
-        _tray.OpenRequested += () =>
+        _tray.OpenRequested += anchor =>
         {
             _power.UserIsHere();
+            _panel.Anchor = anchor;
             _panel.Show();
         };
         _tray.QuitRequested += () => queue.TryEnqueue(Quit);
@@ -114,6 +119,7 @@ public partial class App : Application
 
         if (_args.Contains("--open"))
         {
+            _panel.Anchor = Program.AnchorFrom(_args);
             GenieAnimator.After(0.5, () => _panel.Show());
         }
     }
