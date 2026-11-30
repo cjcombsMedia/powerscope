@@ -11,9 +11,6 @@ public static class Curves
     public static readonly CubicBezier EaseOut = new(0, 0, 0.58, 1);
     public static readonly CubicBezier EaseIn = new(0.42, 0, 1, 1);
 
-    /// <summary>The genie's opening curve: flows out of the icon at once and settles.</summary>
-    public static double CubicOut(double u) => 1 - Math.Pow(1 - u, 3);
-
     /// <summary>The genie's closing curve, like minimize.</summary>
     public static double CubicInOut(double u) => u < 0.5 ? 4 * u * u * u : 1 - Math.Pow(-2 * u + 2, 3) / 2;
 

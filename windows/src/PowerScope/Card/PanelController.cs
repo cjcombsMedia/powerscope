@@ -23,6 +23,8 @@ internal sealed class PanelController
     private bool _slowMotion;
     private bool _revealed = true;
     private DateTime _outsideDismissAt = DateTime.MinValue;
+    /// <summary>Counts animations, so a late or repeated "finished" from an old one is ignored.</summary>
+    private int _animation;
     private Placement _placement;
     private float _contentHeight;
 
@@ -108,6 +110,7 @@ internal sealed class PanelController
             return;
         }
         bool was = _wantsShown;
+        _animation++;
         _genie.Cancel();
         _wantsShown = false;
         _onScreen = false;
@@ -142,45 +145,86 @@ internal sealed class PanelController
     private void Present()
     {
         _onScreen = true;
-        _animating = true;
         _revealed = false;
         _placement = Place();
-        var p = _placement;
-        _card.SetFrame(p.Frame, p.Scale, _contentHeight);
-
-        using var image = CardWindow.Snapshot(_inputs(), _card.Scene.Theme, (float)p.Frame.Width, (float)p.Frame.Height, p.Scale);
-        Animate(image, p, opening: true,
-            handoff: () =>
-            {
-                _card.Show();
-                // The gauge fills once the card has landed.
-                _revealed = true;
-                _card.Invalidate();
-            },
-            completion: FinishAnimation);
+        _card.SetFrame(_placement.Frame, _placement.Scale, _contentHeight);
+        Run(opening: true, handoff: () =>
+        {
+            _card.Show();
+            // The gauge fills once the card has landed.
+            _revealed = true;
+            _card.Invalidate();
+        });
     }
 
     private void Dismiss()
     {
         _onScreen = false;
-        _animating = true;
-        var p = _placement;
-        using var image = CardWindow.Snapshot(_inputs(), _card.Scene.Theme, (float)p.Frame.Width, (float)p.Frame.Height, p.Scale);
-        Animate(image, p, opening: false, handoff: _card.Hide, completion: FinishAnimation);
+        Run(opening: false, handoff: _card.Hide);
     }
 
-    private void Animate(Microsoft.Graphics.Canvas.CanvasRenderTarget image, Placement p, bool opening, Action handoff, Action completion)
+    /// <summary>
+    /// Plays the opening or closing animation. If it can't start (Windows refused a window setting on
+    /// 2026-11-29 and the card stayed stuck) or never reports that it finished, the card lands or leaves
+    /// without it: a failed animation must never leave the card unable to open.
+    /// </summary>
+    private void Run(bool opening, Action handoff)
     {
-        if (_style() == AnimationStyle.Genie && !p.Beside)
+        _animating = true;
+        int token = ++_animation;
+        bool handedOff = false;
+        void HandOff()
         {
-            double duration = (opening ? 0.38 : 0.34) * (_slowMotion ? 5 : 1);
-            float far = p.TargetBelow ? CardScene.InsetTop : CardScene.InsetBottom - p.ClippedBottom;
-            _genie.Run(image, p.Frame, far, p.Target, p.TargetBelow, opening, duration, p.Scale, handoff, completion);
+            if (!handedOff && token == _animation)
+            {
+                handedOff = true;
+                handoff();
+            }
         }
-        else
+        void Done()
         {
-            _genie.RunSpring(image, p.Frame, p.Target, opening, _slowMotion ? 5 : 1, p.Scale, handoff, completion);
+            if (token == _animation && _animating)
+            {
+                FinishAnimation();
+            }
         }
+        void Without(string why)
+        {
+            Log.Write($"{(opening ? "open" : "close")} animation {why}; {(opening ? "showing" : "hiding")} the card without it");
+            _genie.Cancel();
+            HandOff();
+            Done();
+        }
+
+        var p = _placement;
+        bool genie = _style() == AnimationStyle.Genie && !p.Beside;
+        double slow = _slowMotion ? 5 : 1;
+        try
+        {
+            using var image = CardWindow.Snapshot(_inputs(), _card.Scene.Theme, (float)p.Frame.Width, (float)p.Frame.Height, p.Scale);
+            if (genie)
+            {
+                float far = p.TargetBelow ? CardScene.InsetTop : CardScene.InsetBottom - p.ClippedBottom;
+                _genie.Run(image, p.Frame, far, p.Target, p.TargetBelow, opening, (opening ? 0.38 : 0.34) * slow, p.Scale, HandOff, Done);
+            }
+            else
+            {
+                _genie.RunSpring(image, p.Frame, p.Target, opening, slow, p.Scale, HandOff, Done);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Without($"failed ({ex.GetType().Name}: {ex.Message.ReplaceLineEndings(" ").Trim()})");
+            return;
+        }
+        // The longest animation is the slow-motion spring (about 3 s); allow it, and then some.
+        GenieAnimator.After(0.8 * slow + 2, () =>
+        {
+            if (token == _animation && _animating)
+            {
+                Without("didn't finish");
+            }
+        });
     }
 
     private void FinishAnimation()

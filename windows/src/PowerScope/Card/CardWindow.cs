@@ -35,7 +35,6 @@ internal sealed class CardWindow
     private double _lastFrame;
     private Hit? _pressed;
     private Point? _pointer;
-    private float _cardHeight;
     // POWERSCOPE_PERF=1 logs how many frames of each kind were drawn every 10 s while the card is open.
     private static readonly bool s_perf = Environment.GetEnvironmentVariable("POWERSCOPE_PERF") == "1";
     private int _fullFrames, _staticFrames, _dynamicFrames;
@@ -85,7 +84,6 @@ internal sealed class CardWindow
             presenter.IsMaximizable = false;
             presenter.IsMinimizable = false;
         }
-        _window.AppWindow.IsShownInSwitchers = false;
         Hwnd = WinRT.Interop.WindowNative.GetWindowHandle(_window);
         Dwm.MakeFrameless(Hwnd);
 
@@ -119,7 +117,6 @@ internal sealed class CardWindow
     /// <summary>Places the window (screen DIPs) with the card <paramref name="cardHeight"/> tall inside it.</summary>
     public void SetFrame(Rect frame, double scale, float cardHeight)
     {
-        _cardHeight = cardHeight;
         _window.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(
             (int)Math.Round(frame.X * scale), (int)Math.Round(frame.Y * scale),
             (int)Math.Round(frame.Width * scale), (int)Math.Round(frame.Height * scale)));
@@ -373,6 +370,4 @@ internal sealed class CardWindow
         scene.Draw(ds, inputs with { Snapshot = true }, 0);
         return target;
     }
-
-    public float CardHeight => _cardHeight;
 }

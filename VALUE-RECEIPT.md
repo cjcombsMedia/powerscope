@@ -36,3 +36,16 @@ This file follows the global project rule: one block per iteration, never rewrit
 - **Tokens:** shared session with CJ's Tools iteration 09, counted in its receipt.
 - **Manual-equivalent:** ~2 h ESTIMATE (~$200); saved ~1.7 h, ~$170 ESTIMATE. Running: ~158.75 h saved,
   ~$15,875 ESTIMATE.
+
+## 2026-11-29 19:45 · Iteration 23 · The card wouldn't open
+
+- **Fixed:** Windows refused the "show in task switchers" window setting while the genie window was being
+  created; the error left the card controller stuck as "animating", so clicks on the tray icon and on
+  CJ's Tools' battery did nothing. The setting is removed (tool-window style already covers it), and every
+  animation now falls back to showing or hiding the card directly if it fails or never finishes.
+- **Cleaned up:** accessory-row code Windows has no data for, an unused color, curve and helpers, and
+  test-only methods nothing called.
+- **Files:** 10 edited; check passes (30 tests); installed and the card verified opening.
+- **Tokens:** 178 in / 84,972 out / 802,499 cache writes / 57,489,295 cache reads since the iteration 21
+  row (includes iteration 21's live check). ~$19.62 ESTIMATE.
+- **Manual-equivalent:** ~2 h ESTIMATE; saved ~1.6 h, ~$160 ESTIMATE. Running: ~160 h, ~$16,035 ESTIMATE.

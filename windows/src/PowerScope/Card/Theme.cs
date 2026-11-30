@@ -1,4 +1,3 @@
-using System.Numerics;
 using PowerScope.Core.Model;
 using Windows.UI;
 
@@ -41,7 +40,6 @@ internal sealed class Theme
     public static readonly Color Discharge = Rgb(1.0, 0.58, 0.18);
     public static readonly Color Charger = Rgb(1.0, 0.78, 0.16);
     public static readonly Color Time = Rgb(0.69, 0.49, 1.0);
-    public static readonly Color Accessory = Rgb(0.62, 0.45, 1.0);
     public static readonly Color HealthPink = Rgb(1, 0.35, 0.5);
     public static readonly Color Accent = Colors(0xF7, 0xCA, 0x53);
 
@@ -80,6 +78,4 @@ internal sealed class Theme
 
     /// <summary>SwiftUI's <c>color.gradient</c>: a touch lighter at the top, the color itself at the bottom.</summary>
     public static (Color Top, Color Bottom) Gradient(Color c) => (Mix(c, Color.FromArgb(c.A, 255, 255, 255), 0.18), c);
-
-    public static Vector4 ToVector(Color c) => new(c.R / 255f, c.G / 255f, c.B / 255f, c.A / 255f);
 }
