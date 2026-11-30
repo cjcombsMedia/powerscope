@@ -49,3 +49,19 @@ This file follows the global project rule: one block per iteration, never rewrit
 - **Tokens:** 178 in / 84,972 out / 802,499 cache writes / 57,489,295 cache reads since the iteration 21
   row (includes iteration 21's live check). ~$19.62 ESTIMATE.
 - **Manual-equivalent:** ~2 h ESTIMATE; saved ~1.6 h, ~$160 ESTIMATE. Running: ~160 h, ~$16,035 ESTIMATE.
+
+## 2026-11-29 21:55 · Iteration 24 · Public on GitHub and TANSTAFL
+
+- **Shipped:** both repos are public. GitHub `main` was 6 commits behind with no Windows build, so it was
+  pushed up to TANSTAFL's `main` first. INSTALL.md now gives HTTPS clone commands that need no account, for
+  Mac and Windows (`git clone -o tanstafl …` on Windows, because `-Pull` expects that remote name).
+- **Checked first:** all 35 commits searched for keys, tokens, credential files and personal details, and
+  the screenshots looked at; nothing sensitive. Both repos confirmed readable while signed out.
+- **Files:** 4 edited (INSTALL.md, STORY, both receipts), 28 lines added and 14 removed in INSTALL.md;
+  no builds or installs (no app code changed); 0 errors.
+- **Tokens:** 46 in / 17,197 out / 104,213 cache writes / 2,739,659 cache reads (measured from this
+  session's transcript, through the docs; model Claude Fable 5.2). ~$1.73 ESTIMATE at the Opus 5.5 rates the
+  docs receipt uses. Running total: 5,676 / 1,310,737 / 10,118,552 / 364,278,394, ~$181.58 ESTIMATE.
+- **Plan usage:** 15% of the 5-hour window (session usage tool).
+- **Manual-equivalent:** ~1 h ESTIMATE (~$100); saved ~0.9 h, ~$90 ESTIMATE. Running: ~161.25 h,
+  ~$16,125 ESTIMATE.

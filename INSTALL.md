@@ -6,10 +6,10 @@ The repo, the bundle ID (`com.cjcombs.powerscope`) and the process name (`PowerS
 name; the app you see is called "CJ's PowerScope".
 Everything builds from this repo; there are no prebuilt downloads.
 
-Repos (both private): `cj/powerscope` on TANSTAFL (`tanstafl.devservers1313.space`, the source)
-and `github.com/cjcombsMedia/powerscope` (the second copy). The easiest way on any Mac: CJ's
-MacTools → App Updater → CJ's PowerScope → **Install** (or **Update**). It clones from TANSTAFL
-and runs the same script as below.
+Repos (both public): `cj/powerscope` on TANSTAFL (`tanstafl.devservers1313.space`, the source)
+and `github.com/cjcombsMedia/powerscope` (the second copy). Anyone can clone either one over HTTPS
+with no account. On CJ's own Macs the easiest way is CJ's MacTools → App Updater → CJ's PowerScope →
+**Install** (or **Update**). It clones from TANSTAFL and runs the same script as below.
 
 ## What you need
 
@@ -19,10 +19,23 @@ and runs the same script as below.
   in `project.yml` (automatic signing).
 - **Android app (optional):** Android Studio's SDK with `adb`, and a phone on Android 9 or later
   connected with USB debugging on.
-- **Repo access:** CJ's `ghx` wrapper with the `tanstafl` account (or `personal` for the GitHub
-  copy). Without it, plain `git` with the GitHub personal key works too.
+- **Repo access:** none to clone and build; both repos are public. Pushing changes needs an account
+  on the host: CJ uses the `ghx` wrapper with the `tanstafl` account (or `personal` for the GitHub
+  copy).
 
 ## First install on a new Mac
+
+Any Mac, no account needed:
+
+```bash
+git clone https://github.com/cjcombsMedia/powerscope.git ~/CLAUDE/Projects/powerscope
+cd ~/CLAUDE/Projects/powerscope
+./install-mac.sh
+```
+
+The same works from the source repo: `git clone https://tanstafl.devservers1313.space/cj/powerscope.git ~/CLAUDE/Projects/powerscope`.
+
+CJ's own Macs (with push access through `ghx`):
 
 ```bash
 ghx clone tanstafl cj/powerscope ~/CLAUDE/Projects/powerscope
@@ -31,8 +44,7 @@ ghx link personal cjcombsMedia/powerscope
 ./install-mac.sh
 ```
 
-With `ghx` but no TANSTAFL account yet: `ghx clone personal cjcombsMedia/powerscope ~/CLAUDE/Projects/powerscope`.
-Without `ghx`: `git clone git@github.com:cjcombsMedia/powerscope.git ~/CLAUDE/Projects/powerscope`
+With `ghx` but no TANSTAFL account yet: `ghx clone personal cjcombsMedia/powerscope ~/CLAUDE/Projects/powerscope`
 and then the same `./install-mac.sh`.
 
 The script finds Xcode even when `xcode-select` points at the Command Line Tools, builds the
@@ -73,15 +85,17 @@ personal; plain git from `origin` without `ghx`), then builds and installs. Add 
 
 ## Windows
 
-**What it needs:** Windows 11 (22H2 or later), x64 or Arm64; Git with SSH access to TANSTAFL
-(`git@forgejo-tanstafl:cj/PowerScope.git`); the .NET 10 SDK (`winget install Microsoft.DotNet.SDK.10`).
+**What it needs:** Windows 11 (22H2 or later), x64 or Arm64; Git (`winget install Git.Git`); the
+.NET 10 SDK (`winget install Microsoft.DotNet.SDK.10`). The repo is public, so no account or SSH key is needed.
 No Visual Studio and no administrator rights: the Windows App SDK and .NET runtime go inside the app folder.
 
-First install:
+First install (any folder works; `-o tanstafl` names the remote the way `-Pull` expects):
 
 ```powershell
-git clone git@forgejo-tanstafl:cj/PowerScope.git "D:\CLAUDE PROJECTS\Power-Scope"
+git clone -o tanstafl https://tanstafl.devservers1313.space/cj/powerscope.git "D:\CLAUDE PROJECTS\Power-Scope"
 ```
+
+CJ's own PCs, with push access over SSH: `git clone -o tanstafl git@forgejo-tanstafl:cj/PowerScope.git "D:\CLAUDE PROJECTS\Power-Scope"`.
 
 ```powershell
 cd "D:\CLAUDE PROJECTS\Power-Scope"; .\install-windows.ps1
@@ -92,8 +106,8 @@ The script builds a Release copy, quits a running copy (`PowerScope.exe --quit`)
 `%LOCALAPPDATA%\CJ Apps\receipts\com.cjcombs.powerscope.json` and starts it. If PowerShell refuses to run
 scripts, use `powershell -ExecutionPolicy Bypass -File .\install-windows.ps1`.
 
-Updating: `.\install-windows.ps1 -Pull` (fast-forwards `main` from TANSTAFL; refuses over uncommitted
-changes or from another branch).
+Updating: `.\install-windows.ps1 -Pull` (fast-forwards `main` from the remote named `tanstafl`; refuses
+over uncommitted changes or from another branch).
 
 Checking it worked:
 
