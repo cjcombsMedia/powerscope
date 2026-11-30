@@ -55,12 +55,4 @@ public sealed class ReadingHistory
 
     internal static double? Ease(double? old, double? next) =>
         next is not double n ? null : old is not double o ? n : o + (n - o) * Smoothing;
-
-    /// <summary>For --debug-render: show a made-up reading and history.</summary>
-    public void Replace(PowerSnapshot reading, IEnumerable<PowerSample> samples)
-    {
-        Reading = reading;
-        _samples.Clear();
-        _samples.AddRange(samples);
-    }
 }

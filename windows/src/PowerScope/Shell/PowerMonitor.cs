@@ -216,11 +216,4 @@ internal sealed class PowerMonitor
             }
         });
     }
-
-    /// <summary>For --debug-render and tests: show a made-up reading.</summary>
-    public void Replace(PowerSnapshot reading, IEnumerable<PowerSample> samples)
-    {
-        _history.Replace(reading, samples);
-        Changed?.Invoke();
-    }
 }

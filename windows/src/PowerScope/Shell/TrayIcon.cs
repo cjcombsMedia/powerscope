@@ -94,7 +94,6 @@ internal sealed unsafe class TrayIcon : IDisposable
     /// <summary>Left click. True when Shift is held (slow-motion genie, like the Dock).</summary>
     public event Action<bool>? Clicked;
     public event Action? RightClicked;
-    /// <summary>A second launch asked to open the card.</summary>
     /// <summary>A second launch asked for the card, with the place to open it beside (--anchor) when it gave one.</summary>
     public event Action<Native.RECT?>? OpenRequested;
     /// <summary>The installer asked this copy to quit before replacing it.</summary>

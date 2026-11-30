@@ -17,9 +17,7 @@ internal sealed class FlowPhases
 {
     public float Adapter { get; private set; }
     public float Battery { get; private set; }
-    public float Accessory { get; private set; }
     private double? _last;
-    private double? _lastAccessory;
 
     /// <summary>Points per second for a link carrying <paramref name="watts"/>.</summary>
     public static float Speed(double watts) => watts < 0.05 ? 0 : (float)Math.Min(150, 16 + watts * 3.2);
@@ -34,19 +32,12 @@ internal sealed class FlowPhases
         Battery += battery * dt;
     }
 
-    public void AdvanceAccessory(double now, float speed)
-    {
-        float dt = (float)Math.Min(0.1, Math.Max(0, now - (_lastAccessory ?? now)));
-        _lastAccessory = now;
-        Accessory += speed * dt;
-    }
 }
 
 internal sealed partial class CardScene
 {
     private const float NodeSize = 40;
     private const float FlowHeight = 76;
-    private const float NodeWidth = 90;
 
     /// <summary>Adapter → PC → Battery, with dots flowing along the links at a speed and weight set by the watts.</summary>
     private float Flow(float x, float y)

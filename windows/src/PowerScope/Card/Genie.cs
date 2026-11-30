@@ -27,7 +27,6 @@ internal sealed class GenieAnimator
     public const float SpringMinScale = 0.1f;
 
     private Window? _window;
-    private Grid? _root;
     private ContainerVisual? _container;
     private CompositionGraphicsDevice? _graphics;
     private int _generation;
@@ -305,7 +304,6 @@ internal sealed class GenieAnimator
             presenter.IsMaximizable = false;
             presenter.IsMinimizable = false;
         }
-        window.AppWindow.IsShownInSwitchers = false;
         nint hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
         Dwm.MakeFrameless(hwnd, clickThrough: true);
         var compositor = ElementCompositionPreview.GetElementVisual(root).Compositor;
@@ -313,7 +311,6 @@ internal sealed class GenieAnimator
         ElementCompositionPreview.SetElementChildVisual(root, _container);
         _graphics = CanvasComposition.CreateCompositionGraphicsDevice(compositor, CanvasDevice.GetSharedDevice());
         _window = window;
-        _root = root;
     }
 
     private static Rect Union(Rect a, Rect b)

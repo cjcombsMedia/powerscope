@@ -27,7 +27,6 @@ public sealed record PowerSnapshot
     public double? BatteryW { get; init; }
     /// <summary>The processor package alone, from its energy meter (RAPL). Not the whole PC.</summary>
     public double? CpuPackageW { get; init; }
-    public IReadOnlyList<AccessoryOutput> AccessoryOutputs { get; init; } = [];
 
     public AdapterInfo? Adapter { get; init; }
     public PowerPort? Port { get; init; }
@@ -101,8 +100,6 @@ public sealed record PowerSnapshot
             : null;
 
     public double? TemperatureF => TemperatureC * 9 / 5 + 32;
-
-    public double AccessoryW => AccessoryOutputs.Sum(o => o.Watts);
 }
 
 public enum PowerState
@@ -141,17 +138,5 @@ public sealed record PowerPort
     public bool IsOnlyPortOfKind { get; init; }
 }
 
-/// <summary>Power the PC is sending out to a USB-C device.</summary>
-public sealed record AccessoryOutput
-{
-    public int? PortIndex { get; init; }
-    public double Watts { get; init; }
-    public double? Voltage { get; init; }
-    public double? Current { get; init; }
-    public int? PortNumber { get; init; }
-    public string? DeviceName { get; init; }
-    public DateTimeOffset? ConnectedSince { get; init; }
-    public int Id => PortIndex ?? -1;
-}
 
 public readonly record struct PowerSample(DateTimeOffset Date, double? IncomingW, double? SystemLoadW);

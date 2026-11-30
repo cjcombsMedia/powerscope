@@ -88,8 +88,6 @@ internal sealed class Animator
         _triggers.Clear();
     }
 
-    public void MarkBusy() => Busy = true;
-
     /// <summary>
     /// The value to draw for <paramref name="key"/>. A new key starts at <paramref name="from"/> (or at the
     /// target when null), so a fresh view can still animate in.
