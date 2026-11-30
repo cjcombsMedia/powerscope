@@ -11,6 +11,11 @@ and `github.com/cjcombsMedia/powerscope` (the second copy). Anyone can clone eit
 with no account. On CJ's own Macs the easiest way is CJ's MacTools → App Updater → CJ's PowerScope →
 **Install** (or **Update**). It clones from TANSTAFL and runs the same script as below.
 
+Any Mac can also use **CJ's App Updater**, the standalone updater for CJ's public apps: it finds
+this repo on either server by its `cjapp.json` (and the `cj-app` topic on GitHub), clones it
+anonymously and runs `install-mac.sh`. `cjapp.json` lists the Windows app too
+(`"platform": "windows"`, `install-windows.ps1`); today's updaters are Mac-only and skip that entry.
+
 ## What you need
 
 - **Mac app:** macOS 14 or later and Xcode 27 (the App Store build). Nothing else; the app is

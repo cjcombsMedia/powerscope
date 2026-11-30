@@ -1,0 +1,39 @@
+# Runs ./check.sh on every pull request and every push to main: the Mac app on macOS, the Windows app
+# (lint, build, tests, offscreen render) on Windows. Unsigned; no secrets.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    name: Mac app
+    runs-on: xcode-27            # macOS 27 image; Xcode 27.1 is its default (runner-images readme)
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v5
+      - run: xcodebuild -version
+      - run: ./check.sh
+
+  windows:
+    name: Windows app
+    runs-on: windows-latest      # Windows Server 2025, x64
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json   # .NET SDK 10.0.404, pinned
+      - run: ./check.ps1
+        shell: pwsh

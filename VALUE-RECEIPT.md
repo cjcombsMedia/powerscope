@@ -65,3 +65,21 @@ This file follows the global project rule: one block per iteration, never rewrit
 - **Plan usage:** 15% of the 5-hour window (session usage tool).
 - **Manual-equivalent:** ~1 h ESTIMATE (~$100); saved ~0.9 h, ~$90 ESTIMATE. Running: ~161.25 h,
   ~$16,125 ESTIMATE.
+
+## 2026-11-30 14:40 · Iteration 25 · Listed everywhere, checked on two platforms
+
+- **Shipped:** `cjapp.json` lists the Windows app next to the Mac app; the `cj-app` topic is on TANSTAFL
+  as well as GitHub, so CJ's MacTools finds the source repo; both repos have a description; CI runs
+  `check.sh` on macOS (Xcode 27.1) and `check.ps1` on Windows (.NET SDK 10.0.404) for every PR and push to main.
+- **Fixed:** `check.sh` was committed without its executable bit, so it failed on every Mac.
+- **Verified:** both repos clone anonymously over HTTPS; CJ's App Updater lists PowerScope from TANSTAFL
+  and installed it in 16 s from an anonymous clone; Mac check passes in 9 s.
+- **Files:** 7 edited or added (`cjapp.json`, `.github/workflows/ci.yml`, `check.sh` mode, INSTALL.md,
+  STANDARDS, STORY, both receipts); 1 install (through the App Updater); 0 errors left.
+- **Tokens:** 62 in / 29,847 out / 710,501 cache writes / 20,101,323 cache reads (measured from this
+  session's transcript since iteration 19). ~$10.30 ESTIMATE. Running total: 5,738 / 1,340,584 /
+  10,829,053 / 384,379,717, ~$191.88 ESTIMATE.
+- **Plan usage:** 20% of the 5-hour window (session usage tool).
+- **Manual-equivalent:** ~2 h ESTIMATE (~$200); saved ~1.6 h, ~$160 ESTIMATE. Running: ~162.85 h,
+  ~$16,285 ESTIMATE.
+

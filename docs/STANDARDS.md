@@ -150,6 +150,17 @@ Checked 2026-11-26. Same stack as CJ's Tools for Windows on this laptop, so the 
 - **There is no public thermal-state API for desktop apps**, so on Windows only Energy Saver triggers "shedding load" (the Mac also sheds on heat).
 - **SF Pro and SF Symbols can't ship on Windows.** Text uses Segoe UI Variable (Windows' system font, optical sizes) with SF Pro's line spacing; symbols use Segoe Fluent Icons where Windows has the same symbol and drawn paths for the rest (plug, batteries, bolt, hourglass, thermometer).
 
+## Public repos, App Updater and CI (iteration 25)
+
+Checked 2026-11-30.
+
+| Item | In use | Source | Notes |
+|---|---|---|---|
+| Visibility | Public on both: TANSTAFL `cj/powerscope` (the source) and GitHub `cjcombsMedia/powerscope` | Iteration 24 (other Mac); re-verified here | `git ls-remote` over HTTPS with no credential helper and no prompts returns `main` from both; TANSTAFL's raw `cjapp.json` answers 200 signed out. |
+| Listing in the updaters | `cjapp.json` (schema 1) with a `mac` entry and a `windows` entry; topic `cj-app` on **both** hosts | CJ's App Updater README (`cj/app-updater`); CJ's MacTools `AppUpdaterModel.swift` | The public App Updater lists any public `cj` repo on TANSTAFL with a `cjapp.json`, and public GitHub repos with `cjapp.json` **and** the `cj-app` topic; it skips non-Mac entries (`isMac`). MacTools' store searches Forgejo by the `cj-app` topic, which TANSTAFL was missing, so it only saw the GitHub copy. **Verified:** `AppUpdater --list` shows PowerScope from TANSTAFL with the GitHub copy, and `AppUpdater --install com.cjcombs.powerscope` cloned anonymously and installed in 16 s. |
+| CI | `.github/workflows/ci.yml`: `./check.sh` on `xcode-27` (macOS 27, Xcode 27.1 pinned through `DEVELOPER_DIR`) and `./check.ps1` on `windows-latest` (Windows Server 2025, x64) with `actions/setup-dotnet@v5` reading `global.json` (.NET SDK 10.0.404); on every pull request and push to `main`; unsigned, no secrets | [runner-images README](https://github.com/actions/runner-images), [Xcode 27 image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md), [Windows 2025 image](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-VS2026-Readme.md), [setup-dotnet](https://github.com/actions/setup-dotnet) | **Differed from what I'd have assumed:** Xcode 27 isn't on `macos-latest` (macOS 26); it has its own `xcode-27` label on a macOS 27 image. The Windows image already carries SDK 10.0.404, so setup-dotnet is a pin, not a download. `windows-11-arm` is not used: setup-dotnet has an open intermittent crash on it ([actions/setup-dotnet#793](https://github.com/actions/setup-dotnet/issues/793)). |
+| Script modes | `check.sh` committed `100755` | — | It had been committed from Windows as `100644`, so `./check.sh` failed with "permission denied" on every Mac and would have failed CI. |
+
 ## External services
 
 None. No network calls, no analytics. The Windows app uses Microsoft packages only (Windows App SDK, Win2D).
