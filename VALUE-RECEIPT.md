@@ -65,3 +65,19 @@ This file follows the global project rule: one block per iteration, never rewrit
 - **Plan usage:** 15% of the 5-hour window (session usage tool).
 - **Manual-equivalent:** ~1 h ESTIMATE (~$100); saved ~0.9 h, ~$90 ESTIMATE. Running: ~161.25 h,
   ~$16,125 ESTIMATE.
+
+## 2026-11-30 21:58 · Iteration 25 · MIT license
+
+- **Shipped:** `LICENSE` (MIT, Copyright (c) 2026 CJ Combs), a License section at the end of the README,
+  and a standards entry with the source and date. The Gradle wrapper's Apache 2.0 notice is called out.
+- **Also since the last block:** iteration 24's INSTALL.md fix pushed to both hosts and confirmed signed
+  out; TANSTAFL's public exposure checked (1 public repo, registration off, Forgejo 15.0.11 with 15.0.12
+  available); public repos listed on both accounts (1 on TANSTAFL, 9 on GitHub).
+- **Files:** 1 added (LICENSE, 22 lines), 5 edited (README, STANDARDS, STORY, both receipts); no builds
+  or installs (no app code changed); 0 errors.
+- **Tokens:** 58 in / 19,524 out / 155,579 cache writes / 3,676,283 cache reads since the iteration 24
+  block (measured from this session's transcript, through the docs; model Claude Fable 5.2). ~$2.37
+  ESTIMATE. Running total: 5,734 / 1,330,261 / 10,274,131 / 367,954,677, ~$183.95 ESTIMATE.
+- **Plan usage:** 13% of the 5-hour window (session usage tool).
+- **Manual-equivalent:** ~0.5 h ESTIMATE (~$50); saved ~0.4 h, ~$40 ESTIMATE. Running: ~161.65 h,
+  ~$16,165 ESTIMATE.

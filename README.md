@@ -346,3 +346,11 @@ All reads are in [`windows/src/PowerScope.Core/Power/`](windows/src/PowerScope.C
 | Apps using the most energy | Each process's share of all CPU time (`NtQuerySystemInformation`), times the package watts; WebView2 and console hosts count for the app that started them |
 | Time to full | (full - remaining) / charge rate |
 | Adapter input W, charger rating, port, devices powered | **Not available**: Windows has no public API for them. The card says "Not available on this PC". |
+
+## License
+
+MIT. See [LICENSE](LICENSE): you can use, copy, change and share this code, including in commercial work,
+as long as the copyright and license notice stay with it. It comes with no warranty.
+
+The Gradle wrapper files under `android/` (`gradlew`, `gradlew.bat`, `gradle/wrapper/`) come from the Gradle
+project and stay under their own Apache 2.0 license.
