@@ -7,7 +7,14 @@
       "platform": "mac",
       "bundleId": "com.cjcombs.powerscope",
       "install": "install-mac.sh",
-      "summary": "Menu bar power monitor for the Mac"
+      "summary": "Menu bar power monitor: where the watts go, which apps use them, time to 5%"
+    },
+    {
+      "name": "CJ's PowerScope",
+      "platform": "windows",
+      "bundleId": "com.cjcombs.powerscope",
+      "install": "install-windows.ps1",
+      "summary": "The same power card for Windows 11, from the notification area"
     }
   ]
 }

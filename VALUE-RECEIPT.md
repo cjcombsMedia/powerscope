@@ -81,3 +81,23 @@ This file follows the global project rule: one block per iteration, never rewrit
 - **Plan usage:** 13% of the 5-hour window (session usage tool).
 - **Manual-equivalent:** ~0.5 h ESTIMATE (~$50); saved ~0.4 h, ~$40 ESTIMATE. Running: ~161.65 h,
   ~$16,165 ESTIMATE.
+
+## 2026-11-30 14:40 · Iteration 26 · Listed everywhere, checked on two platforms
+
+- **Shipped:** `cjapp.json` lists the Windows app next to the Mac app; the `cj-app` topic is on TANSTAFL
+  as well as GitHub, so CJ's MacTools finds the source repo; both repos have a description; CI runs
+  `check.sh` on macOS (Xcode 27.1) and `check.ps1` on Windows (.NET SDK 10.0.404) for every PR and push to main.
+- **Fixed:** `check.sh` was committed without its executable bit, so it failed on every Mac.
+- **Verified:** both repos clone anonymously over HTTPS; CJ's App Updater lists PowerScope from TANSTAFL
+  and installed it in 16 s from an anonymous clone; Mac check passes in 9 s.
+- **Files:** 7 edited or added (`cjapp.json`, `.github/workflows/ci.yml`, `check.sh` mode, INSTALL.md,
+  STANDARDS, STORY, both receipts); 1 install (through the App Updater); 0 errors left.
+- **Tokens:** 62 in / 29,847 out / 710,501 cache writes / 20,101,323 cache reads (measured from this
+  session's transcript since iteration 19), ~$10.30 ESTIMATE; plus 38 / 13,607 / 21,872 / 3,063,714 in the
+  session that merged it (measured, through the merge), ~$1.06 ESTIMATE. Together 100 / 43,454 / 732,373 /
+  23,165,037, ~$11.36 ESTIMATE. Running total: 5,834 / 1,373,715 / 11,006,504 / 391,119,714, ~$195.31 ESTIMATE.
+- **Plan usage:** 20% of the 5-hour window (session usage tool).
+- **Manual-equivalent:** ~2.25 h ESTIMATE (~$225, including the merge); saved ~1.75 h, ~$175 ESTIMATE.
+  Running: ~163.40 h, ~$16,340 ESTIMATE.
+- **Numbering:** this block was written as iteration 25. It was done on the afternoon of 2026-11-30, before the MIT license of iteration 25, and merged after it.
+  The merge kept both, renumbered this one to 26 and recomputed the running totals on top of iteration 25.
