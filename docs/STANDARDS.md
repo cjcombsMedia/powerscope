@@ -153,3 +153,12 @@ Checked 2026-11-26. Same stack as CJ's Tools for Windows on this laptop, so the 
 ## External services
 
 None. No network calls, no analytics. The Windows app uses Microsoft packages only (Windows App SDK, Win2D).
+
+## License (iteration 25)
+
+- **MIT**, SPDX identifier `MIT`. Text taken unchanged from GitHub's license API (`GET /licenses/mit`, the
+  choosealicense.com text, https://choosealicense.com/licenses/mit/) with the year and name filled in. Checked 2026-11-30.
+- Copyright line: `Copyright (c) 2026 CJ Combs`, the same holder as `windows/Directory.Build.props`.
+- The file is named `LICENSE` at the repo root, where GitHub and Forgejo look for it.
+- Third-party files in the repo: only the Gradle wrapper (`android/gradlew`, `gradlew.bat`,
+  `gradle/wrapper/gradle-wrapper.jar`), Apache 2.0, which keeps its own notices. MIT and Apache 2.0 can sit in one repo.
