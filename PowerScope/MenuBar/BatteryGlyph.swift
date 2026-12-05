@@ -19,9 +19,35 @@ enum BatteryGlyph {
 
     static func image(percent: Double?, fill: NSColor, overlay: Overlay, label: String? = nil,
                       appearance: NSAppearance) -> NSImage {
+        render(glyphWidth: size.width, label: label, appearance: appearance) {
+            draw(percent: percent, fill: fill, overlay: overlay)
+        }
+    }
+
+    /// A desktop Mac's icon: an open ring around a bolt (the app icon's shape), in the menu bar's
+    /// text color, with the watts beside it. Same label alignment as the battery.
+    static func desktopImage(label: String?, appearance: NSAppearance) -> NSImage {
+        render(glyphWidth: 13, label: label, appearance: appearance) {
+            let ink = NSColor.labelColor
+            let center = NSPoint(x: 6.5, y: bodyCenterY)
+            let ring = NSBezierPath()
+            // Open at the top right, like the icon's charge ring.
+            ring.appendArc(withCenter: center, radius: 5.6, startAngle: 50, endAngle: 410 - 70)
+            ring.lineWidth = 1.3
+            ring.lineCapStyle = .round
+            ink.withAlphaComponent(0.55).setStroke()
+            ring.stroke()
+            ink.withAlphaComponent(1).setFill()
+            boltPath(in: NSRect(x: center.x - 3.2, y: center.y - 4.4, width: 6.4, height: 8.8)).fill()
+        }
+    }
+
+    /// Draws `label` and then the glyph to its right into one image with 1x, 2x and 3x representations.
+    private static func render(glyphWidth: CGFloat, label: String?, appearance: NSAppearance,
+                               glyph: () -> Void) -> NSImage {
         let textWidth = label.map { ceil(($0 as NSString).size(withAttributes: [.font: labelFont]).width) } ?? 0
         let glyphX = label == nil ? 0 : textWidth + labelGap
-        let total = NSSize(width: glyphX + size.width, height: size.height)
+        let total = NSSize(width: glyphX + glyphWidth, height: size.height)
         let image = NSImage(size: total)
         for scale in [1, 2, 3] as [CGFloat] {
             guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(total.width * scale),
@@ -36,7 +62,7 @@ enum BatteryGlyph {
                 let shift = NSAffineTransform()
                 shift.translateX(by: glyphX, yBy: 0)
                 shift.concat()
-                draw(percent: percent, fill: fill, overlay: overlay)
+                glyph()
             }
             NSGraphicsContext.restoreGraphicsState()
             image.addRepresentation(rep)

@@ -3,6 +3,9 @@ import SwiftUI
 /// Adapter → Mac → Battery, with dots flowing along the links. Dot speed and line weight follow
 /// the watts on each link, and the battery link runs backwards when the battery is supplying power.
 /// Power the Mac sends out over USB-C gets its own row underneath.
+///
+/// On a desktop Mac (no battery) it reads Power supply → Mac → Devices: the third node is what
+/// the Mac sends out over USB-C, and the Mac node is the whole draw minus that.
 struct PowerFlowView: View {
     let reading: PowerSnapshot
 
@@ -24,21 +27,33 @@ struct PowerFlowView: View {
                 }
                 GeometryReader { geo in
                     let xs = Self.nodeXs(width: geo.size.width)
-                    node(symbol: adapterSymbol, tint: Palette.inflow, active: connected,
-                         name: "Adapter", value: adapterValue)
-                        .position(x: xs.0, y: Self.height / 2)
-                    node(symbol: "laptopcomputer", tint: Palette.system, active: true,
-                         name: "Mac", value: reading.systemLoadW.map { Format.watts($0) + " W" } ?? "n/a")
-                        .position(x: xs.1, y: Self.height / 2)
-                    node(symbol: batterySymbol, tint: batteryTint, active: reading.hasBattery,
-                         name: "Battery", value: batteryValue)
-                        .position(x: xs.2, y: Self.height / 2)
+                    if reading.isDesktop {
+                        node(symbol: "powerplug.fill", tint: Palette.inflow, active: reading.incomingW != nil,
+                             name: "Power supply", value: reading.incomingW.map { Format.watts($0) + " W" } ?? "n/a")
+                            .position(x: xs.0, y: Self.height / 2)
+                        node(symbol: "desktopcomputer", tint: Palette.system, active: true,
+                             name: "Mac", value: desktopMacW.map { Format.watts($0) + " W" } ?? "n/a")
+                            .position(x: xs.1, y: Self.height / 2)
+                        node(symbol: "cable.connector", tint: Palette.accessory, active: !reading.accessoryOutputs.isEmpty,
+                             name: "Devices", value: reading.accessoryOutputs.isEmpty ? "none" : Format.watts(reading.accessoryW) + " W")
+                            .position(x: xs.2, y: Self.height / 2)
+                    } else {
+                        node(symbol: adapterSymbol, tint: Palette.inflow, active: connected,
+                             name: "Adapter", value: adapterValue)
+                            .position(x: xs.0, y: Self.height / 2)
+                        node(symbol: "laptopcomputer", tint: Palette.system, active: true,
+                             name: "Mac", value: reading.systemLoadW.map { Format.watts($0) + " W" } ?? "n/a")
+                            .position(x: xs.1, y: Self.height / 2)
+                        node(symbol: batterySymbol, tint: batteryTint, active: reading.hasBattery,
+                             name: "Battery", value: batteryValue)
+                            .position(x: xs.2, y: Self.height / 2)
+                    }
                 }
             }
             .frame(height: Self.height)
 
             ForEach(reading.accessoryOutputs) { output in
-                AccessoryRow(output: output, phases: phases)
+                AccessoryRow(output: output, phases: phases, desktop: reading.isDesktop)
                     .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
             }
         }
@@ -56,10 +71,27 @@ struct PowerFlowView: View {
 
     private var connected: Bool { reading.externalConnected == true }
 
+    /// The whole draw minus what goes out to devices.
+    private var desktopMacW: Double? {
+        reading.systemLoadW.map { max(0, $0 - reading.accessoryW) }
+    }
+
     private func draw(in ctx: inout GraphicsContext, size: CGSize, now: Date) {
         let xs = Self.nodeXs(width: size.width)
         let y = Self.nodeY
         let gap = Self.nodeSize / 2 + 5
+        if reading.isDesktop {
+            let inW = reading.incomingW
+            let outW = reading.accessoryW
+            phases.advance(to: now, adapter: FlowPhases.speed(inW ?? 0), battery: FlowPhases.speed(outW))
+            Link(from: CGPoint(x: xs.0 + gap, y: y), to: CGPoint(x: xs.1 - gap, y: y),
+                 watts: inW, color: Palette.inflow, reversed: false, phase: phases.adapter)
+                .draw(in: &ctx, known: inW != nil)
+            Link(from: CGPoint(x: xs.1 + gap, y: y), to: CGPoint(x: xs.2 - gap, y: y),
+                 watts: outW, color: Palette.accessory, reversed: false, phase: phases.battery)
+                .draw(in: &ctx, known: true)
+            return
+        }
         let inW = connected ? reading.incomingW : 0
         let batW = reading.batteryW ?? 0
 
@@ -134,6 +166,11 @@ struct PowerFlowView: View {
 
     private var accessibilitySummary: String {
         var parts: [String] = []
+        if reading.isDesktop {
+            if let w = reading.incomingW { parts.append("Power supply delivering \(Format.watts(w)) watts") }
+            if !reading.accessoryOutputs.isEmpty { parts.append("devices drawing \(Format.watts(reading.accessoryW)) watts") }
+            return parts.joined(separator: ", ")
+        }
         if connected, let w = reading.incomingW { parts.append("Adapter supplying \(Format.watts(w)) watts") }
         if let w = reading.systemLoadW { parts.append("Mac using \(Format.watts(w)) watts") }
         if let w = reading.batteryW {
@@ -226,10 +263,11 @@ private struct Link {
 private struct AccessoryRow: View {
     let output: AccessoryOutput
     let phases: FlowPhases
+    var desktop = false
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "laptopcomputer")
+            Image(systemName: desktop ? "desktopcomputer" : "laptopcomputer")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Palette.system.gradient)
             TimelineView(.animation(minimumInterval: 1.0 / 45)) { timeline in

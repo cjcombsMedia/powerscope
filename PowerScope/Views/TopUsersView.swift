@@ -2,18 +2,24 @@ import SwiftUI
 
 /// The three to five apps drawing the most power right now, from the kernel's per-process energy
 /// billing. On battery the heading says battery; on the adapter it says energy. Same numbers.
+/// On a desktop it's "energy impact": each app's watts and its share of the whole Mac's draw.
 struct TopUsersView: View {
     @ObservedObject var meter: EnergyMeter
     let reading: PowerSnapshot
 
     private var onBattery: Bool { reading.externalConnected == false }
     private var runtime: BatteryRuntime? { BatteryRuntime(reading) }
-    private var tint: Color { onBattery ? Palette.discharge : Palette.inflow }
+    private var tint: Color { onBattery ? Palette.discharge : reading.isDesktop ? Palette.system : Palette.inflow }
+
+    private var heading: String {
+        if reading.isDesktop { return "ENERGY IMPACT BY APP" }
+        return onBattery ? "USING THE MOST BATTERY" : "USING THE MOST ENERGY"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text(onBattery ? "USING THE MOST BATTERY" : "USING THE MOST ENERGY")
+                Text(heading)
                     .font(.system(size: 9, weight: .semibold))
                     .tracking(0.5)
                     .foregroundStyle(.secondary)
@@ -36,7 +42,8 @@ struct TopUsersView: View {
             } else {
                 let peak = meter.top.first?.watts ?? 1
                 ForEach(meter.top) { app in
-                    row(app, fraction: peak > 0 ? app.watts / peak : 0, saved: runtime?.minutesSaved(byRemoving: app.watts))
+                    row(app, fraction: peak > 0 ? app.watts / peak : 0, trailing: trailing(for: app))
+                        .help(detail(for: app))
                 }
             }
         }
@@ -75,7 +82,28 @@ struct TopUsersView: View {
             : "On the adapter. If you unplugged, the battery would last about \(time) before \(floor)% at this draw."
     }
 
-    private func row(_ app: EnergyMeter.AppEnergy, fraction: Double, saved: Int?) -> some View {
+    /// The last column: minutes the battery would gain on a laptop, share of the Mac's draw on a desktop.
+    private func trailing(for app: EnergyMeter.AppEnergy) -> String {
+        if reading.isDesktop {
+            guard let total = reading.systemLoadW, total > 0 else { return "" }
+            let share = app.watts / total * 100
+            return share < 1 ? "<1%" : String(format: "%.0f%%", min(100, share))
+        }
+        return runtime?.minutesSaved(byRemoving: app.watts).map { "+\($0) min" } ?? ""
+    }
+
+    private func detail(for app: EnergyMeter.AppEnergy) -> String {
+        var parts = ["\(app.name): \(Format.watts(app.watts)) W", String(format: "CPU %.0f%%", app.cpuPercent),
+                     String(format: "%.0f wakeups/s", app.wakeupsPerSecond)]
+        if reading.isDesktop, let total = reading.systemLoadW, total > 0 {
+            parts.append("share of the Mac's \(Format.watts(total)) W")
+        } else if runtime != nil {
+            parts.append("+min: time gained before \(Int(BatteryRuntime.lowPercent))% if it were closed")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private func row(_ app: EnergyMeter.AppEnergy, fraction: Double, trailing: String) -> some View {
         HStack(spacing: 8) {
             Group {
                 if let icon = app.icon {
@@ -109,13 +137,12 @@ struct TopUsersView: View {
                     .foregroundStyle(.secondary)
             }
             .frame(minWidth: 38, alignment: .trailing)
-            // Minutes the battery would gain if this app were closed.
-            Text(saved.map { "+\($0) min" } ?? "")
+            // Laptop: minutes the battery would gain if this app were closed. Desktop: share of the draw.
+            Text(trailing)
                 .font(.system(size: 9.5, weight: .medium))
                 .foregroundStyle(.tertiary)
                 .monospacedDigit()
                 .frame(width: 44, alignment: .trailing)
-                .help("Minutes gained before \(Int(BatteryRuntime.lowPercent))% if this app were closed")
         }
         .frame(height: 18)
     }
@@ -127,7 +154,7 @@ struct TopUsersView: View {
             parts.append("Measuring which apps use the most power")
         } else {
             let list = meter.top.map { "\($0.name) \(Format.watts($0.watts)) watts" }.joined(separator: ", ")
-            parts.append((onBattery ? "Using the most battery: " : "Using the most energy: ") + list)
+            parts.append((reading.isDesktop ? "Energy impact by app: " : onBattery ? "Using the most battery: " : "Using the most energy: ") + list)
         }
         return parts.joined(separator: " ")
     }

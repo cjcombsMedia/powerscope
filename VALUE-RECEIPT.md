@@ -101,3 +101,21 @@ This file follows the global project rule: one block per iteration, never rewrit
   Running: ~163.40 h, ~$16,340 ESTIMATE.
 - **Numbering:** this block was written as iteration 25. It was done on the afternoon of 2026-11-30, before the MIT license of iteration 25, and merged after it.
   The merge kept both, renumbered this one to 26 and recomputed the running totals on top of iteration 25.
+
+## 2026-12-05 14:05 · Iteration 27 · Desktop mode for Macs with no battery
+
+- **Shipped:** the desktop card (where-the-watts-go dial, monthly cost, CPU, GPU, fan, chip and SSD
+  tiles, Power supply → Mac → Devices flow, Draw and GPU chart, energy impact by app with share and
+  wakeups), a ring-and-bolt menu bar icon with live watts, an electricity price setting, the first
+  unit tests (13), and CI on TANSTAFL's Mac runner.
+- **Fixed:** the app list's CPU % read Mach ticks as nanoseconds (24× low); `ghx` removed from
+  `install-mac.sh --pull` and INSTALL.md.
+- **Files:** 4 added (DesktopSensors, DesktopMath, DesktopViews, tests), about 16 edited; 4 Release
+  builds and 1 install to /Applications; 3 build errors fixed along the way.
+- **Tokens:** 200 in / 92,420 out / 846,830 cache writes / 24,489,997 cache reads (measured from this
+  session's transcript, through the docs), ~$13.52 ESTIMATE. Running total: 6,034 / 1,466,135 /
+  11,853,334 / 415,609,711, ~$208.83 ESTIMATE.
+- **Plan usage:** 9% of the 5-hour window (session usage tool).
+- **Manual-equivalent:** ~10 h ESTIMATE (~$1,000); saved ~8 h, ~$800 ESTIMATE. Running: ~171.40 h,
+  ~$17,140 ESTIMATE.
+

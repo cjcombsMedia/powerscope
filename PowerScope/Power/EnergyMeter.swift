@@ -18,10 +18,12 @@ final class EnergyMeter: ObservableObject {
         let name: String
         let watts: Double
         let cpuPercent: Double
+        /// Times per second the app woke the CPU from idle, summed over its processes.
+        let wakeupsPerSecond: Double
         let icon: NSImage?
 
         static func == (a: AppEnergy, b: AppEnergy) -> Bool {
-            a.id == b.id && a.watts == b.watts && a.cpuPercent == b.cpuPercent
+            a.id == b.id && a.watts == b.watts && a.cpuPercent == b.cpuPercent && a.wakeupsPerSecond == b.wakeupsPerSecond
         }
     }
 
@@ -62,7 +64,8 @@ final class EnergyMeter: ObservableObject {
     private func publish(_ result: EnergySampler.Result) {
         totalWatts = result.totalWatts
         top = result.rows.prefix(Self.maxRows).map { row in
-            AppEnergy(id: row.key, name: row.name, watts: row.watts, cpuPercent: row.cpuPercent, icon: icon(for: row))
+            AppEnergy(id: row.key, name: row.name, watts: row.watts, cpuPercent: row.cpuPercent,
+                      wakeupsPerSecond: row.wakeupsPerSecond, icon: icon(for: row))
         }
     }
 
@@ -85,6 +88,7 @@ final class EnergySampler: @unchecked Sendable {
         let bundlePath: String?
         let watts: Double
         let cpuPercent: Double
+        let wakeupsPerSecond: Double
     }
 
     struct Result {
@@ -95,12 +99,13 @@ final class EnergySampler: @unchecked Sendable {
     private struct Reading {
         let energy: UInt64
         let cpu: UInt64
+        let wakeups: UInt64
     }
 
     private var last: [pid_t: Reading] = [:]
     private var lastTime: UInt64 = 0
     /// Exponential smoothing per app, so the order doesn't flicker between samples.
-    private var smoothed: [String: (watts: Double, cpu: Double)] = [:]
+    private var smoothed: [String: (watts: Double, cpu: Double, wakeups: Double)] = [:]
     private var owners: [pid_t: (key: String, name: String, bundle: String?)] = [:]
     private let lock = NSLock()
 
@@ -127,41 +132,48 @@ final class EnergySampler: @unchecked Sendable {
                 p.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V6, $0) }
             }
             guard rc == 0 else { continue }
-            current[pid] = Reading(energy: info.ri_energy_nj, cpu: info.ri_user_time + info.ri_system_time)
+            current[pid] = Reading(energy: info.ri_energy_nj, cpu: info.ri_user_time + info.ri_system_time,
+                                   wakeups: info.ri_pkg_idle_wkups + info.ri_interrupt_wkups)
         }
         defer { last = current; lastTime = now }
         guard lastTime > 0 else { return nil }
         var base = mach_timebase_info()
         mach_timebase_info(&base)
-        let seconds = Double(now - lastTime) * Double(base.numer) / Double(base.denom) / 1e9
+        let ticksToNs = Double(base.numer) / Double(base.denom)
+        let seconds = Double(now - lastTime) * ticksToNs / 1e9
         guard seconds > 0.2 else { return nil }
 
-        var perApp: [String: (name: String, bundle: String?, watts: Double, cpu: Double)] = [:]
+        var perApp: [String: (name: String, bundle: String?, watts: Double, cpu: Double, wakeups: Double)] = [:]
         var total = 0.0
         for (pid, reading) in current {
             guard let before = last[pid], reading.energy >= before.energy else { continue }
             let watts = Double(reading.energy - before.energy) / 1e9 / seconds
-            let cpu = Double(reading.cpu &- before.cpu) / 1e9 / seconds * 100
+            // ri_user_time and ri_system_time are Mach time units, not nanoseconds (41.67 ns on Apple silicon).
+            let cpu = Double(reading.cpu &- before.cpu) * ticksToNs / 1e9 / seconds * 100
+            let wakeups = Double(reading.wakeups &- before.wakeups) / seconds
             total += watts
             guard watts > 0 || cpu > 0 else { continue }
             let owner = owners[pid] ?? resolveOwner(pid)
             owners[pid] = owner
-            var entry = perApp[owner.key] ?? (owner.name, owner.bundle, 0, 0)
+            var entry = perApp[owner.key] ?? (owner.name, owner.bundle, 0, 0, 0)
             entry.watts += watts
             entry.cpu += cpu
+            entry.wakeups += wakeups
             perApp[owner.key] = entry
         }
         owners = owners.filter { current[$0.key] != nil }
 
-        var next: [String: (watts: Double, cpu: Double)] = [:]
+        var next: [String: (watts: Double, cpu: Double, wakeups: Double)] = [:]
         for (key, entry) in perApp {
             let old = smoothed[key]
             next[key] = (old.map { $0.watts * 0.5 + entry.watts * 0.5 } ?? entry.watts,
-                         old.map { $0.cpu * 0.5 + entry.cpu * 0.5 } ?? entry.cpu)
+                         old.map { $0.cpu * 0.5 + entry.cpu * 0.5 } ?? entry.cpu,
+                         old.map { $0.wakeups * 0.5 + entry.wakeups * 0.5 } ?? entry.wakeups)
         }
         smoothed = next
         let rows = perApp.map { key, entry in
-            Row(key: key, name: entry.name, bundlePath: entry.bundle, watts: next[key]!.watts, cpuPercent: next[key]!.cpu)
+            Row(key: key, name: entry.name, bundlePath: entry.bundle, watts: next[key]!.watts, cpuPercent: next[key]!.cpu,
+                wakeupsPerSecond: next[key]!.wakeups)
         }
         .filter { $0.watts >= EnergyMeter.minWatts }
         .sorted { $0.watts > $1.watts }

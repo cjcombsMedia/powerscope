@@ -26,6 +26,8 @@ final class PowerMonitor: ObservableObject {
     @Published private(set) var sampleCount = 0
     /// Which apps are using the most power. Samples only in the `.card` phase.
     let energy = EnergyMeter()
+    /// GPU, CPU, fan and temperatures for a desktop Mac's card. Samples only in the `.card` phase.
+    private let desktop = DesktopSampler()
 
     private let settings: AppSettings
     private var phase: PowerPhase = .hidden
@@ -59,6 +61,7 @@ final class PowerMonitor: ObservableObject {
         phase = newPhase
         self.constrained = constrained
         if newPhase == .card { energy.start() } else { energy.stop() }
+        if newPhase != .card, from == .card { desktop.stop() }
 
         guard newPhase >= .menuBar else {
             if from >= .menuBar {
@@ -105,7 +108,10 @@ final class PowerMonitor: ObservableObject {
 
     func refresh() {
         guard phase >= .menuBar else { return }
-        ingest(PowerReader.read())
+        var raw = PowerReader.read()
+        // A desktop's card replaces the battery with these; the menu bar only needs the watts.
+        if !raw.hasBattery, phase == .card { raw.desktop = desktop.sample() }
+        ingest(raw)
     }
 
     /// Nothing left running: no timers, no notification sources, no SMC connection.
@@ -118,6 +124,7 @@ final class PowerMonitor: ObservableObject {
         refreshQueued = false
         changeObserver = nil      // their deinit removes the run loop source / destroys the port
         portObserver = nil
+        desktop.stop()
         PowerReader.releaseHardware()
     }
 
@@ -201,10 +208,14 @@ final class PowerMonitor: ObservableObject {
             shown.incomingW = Self.ease(old.incomingW, new.incomingW)
             shown.systemLoadW = Self.ease(old.systemLoadW, new.systemLoadW)
             shown.batteryW = Self.ease(old.batteryW, new.batteryW)
+            if let gpu = new.desktop?.gpuW {
+                shown.desktop?.gpuW = Self.ease(old.desktop?.gpuW, gpu)
+            }
         }
         freshStart = false
         reading = shown
-        history.append(PowerSample(date: new.date, incomingW: new.incomingW, systemLoadW: new.systemLoadW))
+        history.append(PowerSample(date: new.date, incomingW: new.incomingW, systemLoadW: new.systemLoadW,
+                                   gpuW: new.desktop?.gpuW))
         if let first = history.first, new.date.timeIntervalSince(first.date) > Self.historyWindow {
             history.removeAll { new.date.timeIntervalSince($0.date) > Self.historyWindow }
         }

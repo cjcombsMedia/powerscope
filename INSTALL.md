@@ -24,9 +24,9 @@ anonymously and runs `install-mac.sh`. `cjapp.json` lists the Windows app too
   in `project.yml` (automatic signing).
 - **Android app (optional):** Android Studio's SDK with `adb`, and a phone on Android 9 or later
   connected with USB debugging on.
-- **Repo access:** none to clone and build; both repos are public. Pushing changes needs an account
-  on the host: CJ uses the `ghx` wrapper with the `tanstafl` account (or `personal` for the GitHub
-  copy).
+- **Repo access:** none to clone and build; both repos are public. Pushing changes needs SSH access
+  to TANSTAFL (`ssh://git@tanstafl.devservers1313.space:2222/cj/PowerScope.git`). The GitHub copy is
+  a read-only archive.
 
 ## First install on a new Mac
 
@@ -40,17 +40,13 @@ cd ~/CLAUDE/Projects/powerscope
 
 The same works from the source repo: `git clone https://tanstafl.devservers1313.space/cj/powerscope.git ~/CLAUDE/Projects/powerscope`.
 
-CJ's own Macs (with push access through `ghx`):
+CJ's own Macs, with push access over SSH:
 
 ```bash
-ghx clone tanstafl cj/powerscope ~/CLAUDE/Projects/powerscope
+git clone ssh://git@tanstafl.devservers1313.space:2222/cj/PowerScope.git ~/CLAUDE/Projects/powerscope
 cd ~/CLAUDE/Projects/powerscope
-ghx link personal cjcombsMedia/powerscope
 ./install-mac.sh
 ```
-
-With `ghx` but no TANSTAFL account yet: `ghx clone personal cjcombsMedia/powerscope ~/CLAUDE/Projects/powerscope`
-and then the same `./install-mac.sh`.
 
 The script finds Xcode even when `xcode-select` points at the Command Line Tools, builds the
 Release configuration, quits any running copy (by bundle ID), installs
@@ -65,17 +61,19 @@ In the repo folder:
 ./install-mac.sh --pull
 ```
 
-`--pull` refuses to run over uncommitted changes, switches to `main` and pulls it through `ghx`
-from the highest-priority account the clone has a remote for (TANSTAFL first, then GitHub
-personal; plain git from `origin` without `ghx`), then builds and installs. Add `--ios` or `--android` to update a connected phone at the same time.
+`--pull` refuses to run over uncommitted changes, switches to `main`, runs
+`git pull --ff-only origin main`, then builds and installs. Add `--ios` or `--android` to update a connected phone at the same time.
 
 ## Checking it worked
 
 1. A colored battery appears in the menu bar (green, yellow or red by charge, with a bolt while
-   charging or a plug when plugged in but not charging). If a menu bar manager hides new icons,
-   look for it there.
+   charging or a plug when plugged in but not charging). On a Mac with no battery (Mac mini,
+   Mac Studio, iMac, Mac Pro) it's a ring around a bolt with the Mac's watts, such as "17 W".
+   If a menu bar manager hides new icons, look for it there.
 2. Click it: the card pours out of the icon with the gauge, the Adapter → Mac → Battery flow,
-   tiles, port, health, the five-minute chart and the apps using the most energy.
+   tiles, port, health, the five-minute chart and the apps using the most energy. On a desktop
+   Mac the card shows where the watts go (apps, GPU, USB-C devices, the rest), what that draw
+   would cost a month, CPU, GPU, fan, chip and SSD temperatures, and each app's energy impact.
 3. Right-click the icon for Settings and **Launch at Login**. If it was on before the rename, turn
    it off and on once so macOS records the new location.
 4. Idle check (optional): with the card closed, `top -l 2 -s 15 -stats pid,command,cpu,idlew -pid $(pgrep -x PowerScope) | tail -1`

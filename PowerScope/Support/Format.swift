@@ -38,6 +38,28 @@ enum Format {
     /// "1.5 A", "3 A", "3.25 A"
     static func amps(_ a: Double) -> String { trimmed(a) + " A" }
 
+    /// "$3.01" in the Mac's currency. Whole units from 100 up: "$142".
+    static func money(_ amount: Double) -> String {
+        let f = NumberFormatter()
+        f.numberStyle = .currency
+        f.locale = .current
+        if amount >= 100 { f.maximumFractionDigits = 0 }
+        return f.string(from: NSNumber(value: amount)) ?? String(format: "%.2f", amount)
+    }
+
+    /// "0.55" kWh, "12.4", "131".
+    static func kWh(_ value: Double) -> String {
+        value >= 100 ? String(format: "%.0f", value) : value >= 10 ? String(format: "%.1f", value) : String(format: "%.2f", value)
+    }
+
+    /// "1,000", "4,900": fan speeds, grouped like the Mac's locale groups numbers.
+    static func rpm(_ value: Double) -> String {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.maximumFractionDigits = 0
+        return f.string(from: NSNumber(value: (value / 10).rounded() * 10)) ?? "\(Int(value))"
+    }
+
     private static func trimmed(_ value: Double) -> String {
         var s = String(format: "%.2f", value)
         while s.hasSuffix("0") { s.removeLast() }

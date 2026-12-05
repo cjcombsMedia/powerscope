@@ -43,7 +43,60 @@ struct PowerSnapshot: Equatable {
     /// When the battery's IORegistry entry last refreshed.
     var telemetryDate: Date?
 
+    /// Desktop Macs (no battery) only, and only while the card is open: GPU, CPU, fan, temperatures.
+    var desktop: DesktopReading?
+
     static let empty = PowerSnapshot()
+}
+
+/// What a desktop Mac's card shows in place of the battery. Every value is optional for the same
+/// reason as the snapshot's: nil means this Mac doesn't report it.
+struct DesktopReading: Equatable {
+    /// "Mac mini (M6)", from the IORegistry.
+    var modelName: String?
+    /// The GPU's own energy counter (IOReport), in watts. Needs two samples.
+    var gpuW: Double?
+    var gpuSupported = false
+    /// All cores, 0–100. Needs two samples.
+    var cpuLoad: Double?
+    var cpuCores: Int?
+    var fan: FanReading?
+    /// The hottest of the chip's die sensors, and how many there are.
+    var chipTemperatureC: Double?
+    var chipSensorCount = 0
+    var ssdTemperatureC: Double?
+    var thermal: ThermalLevel = .nominal
+}
+
+struct FanReading: Equatable {
+    var rpm: Double
+    var minRPM: Double?
+    var maxRPM: Double?
+    var count = 1
+}
+
+/// `ProcessInfo.thermalState`, in words.
+enum ThermalLevel: Int, Equatable {
+    case nominal, fair, serious, critical
+
+    init(_ state: ProcessInfo.ThermalState) {
+        switch state {
+        case .nominal: self = .nominal
+        case .fair: self = .fair
+        case .serious: self = .serious
+        case .critical: self = .critical
+        @unknown default: self = .nominal
+        }
+    }
+
+    var word: String {
+        switch self {
+        case .nominal: "Cool"
+        case .fair: "Warm"
+        case .serious: "Hot"
+        case .critical: "Critical"
+        }
+    }
 }
 
 struct LiveReading: Equatable {
@@ -99,6 +152,7 @@ struct PowerSample: Equatable {
     let date: Date
     let incomingW: Double?
     let systemLoadW: Double?
+    var gpuW: Double? = nil
 }
 
 enum PowerState: Equatable {
@@ -136,4 +190,8 @@ extension PowerSnapshot {
     var temperatureF: Double? { temperatureC.map { $0 * 9 / 5 + 32 } }
 
     var accessoryW: Double { accessoryOutputs.reduce(0) { $0 + $1.watts } }
+
+    /// A desktop Mac: a reading has arrived and it found no battery. Before the first reading
+    /// this is false, so a laptop never flashes the desktop card.
+    var isDesktop: Bool { date != .distantPast && !hasBattery }
 }

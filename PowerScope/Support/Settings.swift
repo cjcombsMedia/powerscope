@@ -27,7 +27,11 @@ final class AppSettings: ObservableObject {
         static let redBelow = "redBelow"
         static let showPercentage = "showPercentage"
         static let animation = "animationStyle"
+        static let electricityPrice = "electricityPricePerKWh"
     }
+
+    /// The price a desktop's cost projection uses, in the local currency per kWh.
+    static let priceRange: ClosedRange<Double> = 0.01...2
 
     private let defaults: UserDefaults
 
@@ -46,6 +50,9 @@ final class AppSettings: ObservableObject {
     @Published var animationStyle: AnimationStyle {
         didSet { defaults.set(animationStyle.rawValue, forKey: Key.animation) }
     }
+    @Published var electricityPrice: Double {
+        didSet { defaults.set(electricityPrice, forKey: Key.electricityPrice) }
+    }
     @Published private(set) var loginStatus: SMAppService.Status = .notRegistered
 
     init(defaults: UserDefaults = .standard) {
@@ -58,6 +65,8 @@ final class AppSettings: ObservableObject {
         self.colors = colors
         showPercentage = defaults.object(forKey: Key.showPercentage) as? Bool ?? true
         animationStyle = AnimationStyle(rawValue: defaults.string(forKey: Key.animation) ?? "") ?? .genie
+        let price = defaults.double(forKey: Key.electricityPrice)
+        electricityPrice = Self.priceRange.contains(price) ? price : EnergyCost.defaultPricePerKWh
         refreshLoginStatus()
     }
 

@@ -3,6 +3,8 @@ import ServiceManagement
 
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
+    /// A Mac with no battery: no charge colors; a price for the cost estimate instead.
+    var desktop = false
     let done: () -> Void
 
     @State private var loginError: String?
@@ -34,24 +36,41 @@ struct SettingsView: View {
                 .labelsHidden()
             }
 
-            section("Charge colors", symbol: "paintpalette.fill") {
-                VStack(alignment: .leading, spacing: 8) {
-                    ThresholdBar(colors: settings.colors)
-                        .frame(height: 8)
-                    thresholdRow("Green above", value: settings.colors.greenAbove, color: ChargeLevel.high.color,
-                                 range: ChargeColors.greenRange, set: settings.setGreenAbove)
-                    thresholdRow("Red below", value: settings.colors.redBelow, color: ChargeLevel.low.color,
-                                 range: ChargeColors.redRange, set: settings.setRedBelow)
-                    if settings.colors != .standard {
-                        Button("Reset to 50% / 20%") { settings.colors = .standard }
-                            .buttonStyle(.link)
-                            .font(.system(size: 11))
+            if desktop {
+                section("Electricity price", symbol: "dollarsign.circle.fill") {
+                    HStack(spacing: 8) {
+                        TextField("Price", value: $settings.electricityPrice,
+                                  format: .currency(code: Locale.current.currency?.identifier ?? "USD").precision(.fractionLength(2...3)))
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 84)
+                            .onSubmit { settings.electricityPrice = settings.electricityPrice.clamped(to: AppSettings.priceRange) }
+                        Text("per kWh")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 0)
+                        Stepper("Price", value: $settings.electricityPrice, in: AppSettings.priceRange, step: 0.01)
+                            .labelsHidden()
+                            .controlSize(.small)
+                    }
+                    Text("From your electricity bill. Starts at \(Format.money(EnergyCost.defaultPricePerKWh)), "
+                         + "the US home average for early 2026 (EIA).")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if settings.electricityPrice != EnergyCost.defaultPricePerKWh {
+                        Button("Reset to \(Format.money(EnergyCost.defaultPricePerKWh))") {
+                            settings.electricityPrice = EnergyCost.defaultPricePerKWh
+                        }
+                        .buttonStyle(.link)
+                        .font(.system(size: 11))
                     }
                 }
+            } else {
+                chargeColors
             }
 
             section("Menu bar", symbol: "menubar.rectangle") {
-                Toggle("Show percentage next to the battery", isOn: $settings.showPercentage)
+                Toggle(desktop ? "Show watts next to the icon" : "Show percentage next to the battery", isOn: $settings.showPercentage)
                     .toggleStyle(.switch)
                     .controlSize(.small)
             }
@@ -69,6 +88,31 @@ struct SettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
+            startup
+            footer
+        }
+        .onAppear { settings.refreshLoginStatus() }
+    }
+
+    private var chargeColors: some View {
+            section("Charge colors", symbol: "paintpalette.fill") {
+                VStack(alignment: .leading, spacing: 8) {
+                    ThresholdBar(colors: settings.colors)
+                        .frame(height: 8)
+                    thresholdRow("Green above", value: settings.colors.greenAbove, color: ChargeLevel.high.color,
+                                 range: ChargeColors.greenRange, set: settings.setGreenAbove)
+                    thresholdRow("Red below", value: settings.colors.redBelow, color: ChargeLevel.low.color,
+                                 range: ChargeColors.redRange, set: settings.setRedBelow)
+                    if settings.colors != .standard {
+                        Button("Reset to 50% / 20%") { settings.colors = .standard }
+                            .buttonStyle(.link)
+                            .font(.system(size: 11))
+                    }
+                }
+            }
+    }
+
+    private var startup: some View {
             section("Startup", symbol: "power") {
                 Toggle("Launch at login", isOn: Binding(
                     get: { settings.launchesAtLogin },
@@ -87,7 +131,10 @@ struct SettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+    }
 
+    private var footer: some View {
+        VStack(spacing: 0) {
             Spacer(minLength: 0)
 
             HStack {
@@ -101,7 +148,6 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .onAppear { settings.refreshLoginStatus() }
     }
 
     private func section<Content: View>(_ title: String, symbol: String, @ViewBuilder content: () -> Content) -> some View {

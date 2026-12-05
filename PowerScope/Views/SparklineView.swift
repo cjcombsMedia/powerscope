@@ -1,9 +1,16 @@
 import SwiftUI
 
-/// The last five minutes of incoming (adapter) and system (draw) watts.
+/// The last five minutes of incoming (adapter) and system (draw) watts. On a desktop, where the
+/// two are the same number, the second line is the GPU instead.
 struct SparklineView: View {
     let history: [PowerSample]
     let window: TimeInterval
+    var desktop = false
+
+    /// The line drawn over the draw: incoming on a laptop, the GPU on a desktop.
+    private func second(_ s: PowerSample) -> Double? { desktop ? s.gpuW : s.incomingW }
+    private var secondName: String { desktop ? "GPU" : "In" }
+    private var secondColor: Color { desktop ? Palette.charger : Palette.inflow }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -13,8 +20,13 @@ struct SparklineView: View {
                     .tracking(0.5)
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
-                legend("In", Palette.inflow, available: hasIncoming)
-                legend("Draw", Palette.system, available: hasDraw)
+                if desktop {
+                    legend("Draw", Palette.system, available: hasDraw)
+                    legend(secondName, secondColor, available: hasIncoming)
+                } else {
+                    legend(secondName, secondColor, available: hasIncoming)
+                    legend("Draw", Palette.system, available: hasDraw)
+                }
                 if let peak {
                     Text("peak \(Format.watts(peak)) W")
                         .font(.system(size: 9.5, weight: .medium))
@@ -43,11 +55,11 @@ struct SparklineView: View {
         .accessibilityLabel(peak.map { "Power over the last five minutes, peak \(Format.watts($0)) watts" } ?? "Power history")
     }
 
-    private var hasIncoming: Bool { history.contains { $0.incomingW != nil } }
+    private var hasIncoming: Bool { history.contains { second($0) != nil } }
     private var hasDraw: Bool { history.contains { $0.systemLoadW != nil } }
 
     private var peak: Double? {
-        history.flatMap { [$0.incomingW, $0.systemLoadW] }.compactMap { $0 }.max()
+        history.flatMap { [second($0), $0.systemLoadW] }.compactMap { $0 }.max()
     }
 
     private func legend(_ name: String, _ color: Color, available: Bool) -> some View {
@@ -77,8 +89,8 @@ struct SparklineView: View {
         }
         series(in: &ctx, size: size, points: history.compactMap { s in s.systemLoadW.map { point(s, $0) } },
                color: Palette.system, fill: 0.18)
-        series(in: &ctx, size: size, points: history.compactMap { s in s.incomingW.map { point(s, $0) } },
-               color: Palette.inflow, fill: 0.28)
+        series(in: &ctx, size: size, points: history.compactMap { s in second(s).map { point(s, $0) } },
+               color: secondColor, fill: 0.28)
     }
 
     private func series(in ctx: inout GraphicsContext, size: CGSize, points: [CGPoint], color: Color, fill: Double) {
