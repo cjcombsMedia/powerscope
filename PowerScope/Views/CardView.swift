@@ -39,7 +39,7 @@ struct CardView: View {
                 .opacity(model.showSettings ? 0 : 1)
                 .allowsHitTesting(!model.showSettings)
             if model.showSettings {
-                SettingsView(settings: settings) {
+                SettingsView(settings: settings, desktop: r.isDesktop) {
                     withAnimation(.easeInOut(duration: 0.25)) { model.showSettings = false }
                 }
                 .transition(.opacity.combined(with: .offset(y: 6)))
@@ -50,15 +50,32 @@ struct CardView: View {
         .background { background }
     }
 
-    private var dashboard: some View {
+    @ViewBuilder private var dashboard: some View {
+        if r.isDesktop {
+            desktopDashboard
+        } else {
+            VStack(spacing: 10) {
+                header
+                hero
+                PowerFlowView(reading: r)
+                tiles
+                ConnectionBadge(reading: r)
+                HealthStrip(reading: r)
+                SparklineView(history: monitor.history, window: PowerMonitor.historyWindow)
+                TopUsersView(meter: monitor.energy, reading: r)
+            }
+        }
+    }
+
+    /// A Mac with no battery: where the watts go, what it would cost, and the chip's vitals.
+    private var desktopDashboard: some View {
         VStack(spacing: 10) {
             header
-            hero
+            DesktopSummary(meter: monitor.energy, reading: r, history: monitor.history,
+                           pricePerKWh: settings.electricityPrice, revealed: model.revealed)
             PowerFlowView(reading: r)
-            tiles
-            ConnectionBadge(reading: r)
-            HealthStrip(reading: r)
-            SparklineView(history: monitor.history, window: PowerMonitor.historyWindow)
+            DesktopTiles(reading: r)
+            SparklineView(history: monitor.history, window: PowerMonitor.historyWindow, desktop: true)
             TopUsersView(meter: monitor.energy, reading: r)
         }
     }
@@ -95,7 +112,7 @@ struct CardView: View {
 
     private var sourceLine: String {
         switch r.externalConnected {
-        case true?: r.hasBattery ? "On power adapter" : "On power"
+        case true?: r.hasBattery ? "On power adapter" : "Built-in power supply"
         case false?: "On battery"
         case nil: "Power source unknown"
         }

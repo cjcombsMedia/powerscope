@@ -1,0 +1,23 @@
+# Runs ./check.sh (build plus the logic tests) on every pull request and every push to main,
+# on CJ's self-hosted Mac runner on TANSTAFL. Unsigned; no secrets.
+# The Windows app's check (check.ps1) has no runner on TANSTAFL yet, so it runs by hand on the PC.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    name: Mac app
+    runs-on: macos
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version
+      - run: ./check.sh

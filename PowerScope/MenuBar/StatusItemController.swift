@@ -68,6 +68,10 @@ final class StatusItemController {
         needsRender = false
         guard let button = statusItem.button else { return }
         let r = reading ?? monitor.reading
+        if r.isDesktop {
+            renderDesktop(r, button: button)
+            return
+        }
         let percent = r.hasBattery ? r.chargePercent : nil
         let overlay: BatteryGlyph.Overlay = switch r.state {
         case .charging: .bolt
@@ -103,6 +107,35 @@ final class StatusItemController {
             lastSummary = spoken
             button.toolTip = "\(Brand.name): \(summary)"
             button.setAccessibilityLabel(spoken)
+        }
+    }
+
+    /// No battery: a ring-and-bolt glyph and the whole Mac's watts, rounded to whole watts so the
+    /// image only changes when the number people see does.
+    private func renderDesktop(_ r: PowerSnapshot, button: NSStatusBarButton) {
+        let watts = r.systemLoadW.map { Int($0.rounded()) }
+        let showText = settings.showPercentage && watts != nil
+        let appearance = button.effectiveAppearance
+        let key = "desktop|\(showText ? watts ?? -1 : -1)|\(appearance.name.rawValue)"
+        if key != lastKey {
+            lastKey = key
+            let image: NSImage
+            if let cached = glyphCache[key] {
+                image = cached
+            } else {
+                image = BatteryGlyph.desktopImage(label: showText ? watts.map { "\($0) W" } : nil, appearance: appearance)
+                if glyphCache.count >= 64 { glyphCache.removeAll() }
+                glyphCache[key] = image
+            }
+            button.image = image
+            button.title = ""
+            button.imagePosition = .imageOnly
+        }
+        let summary = watts.map { "Using \($0) W" } ?? "Power draw unknown"
+        if summary != lastSummary {
+            lastSummary = summary
+            button.toolTip = "\(Brand.name): \(summary)"
+            button.setAccessibilityLabel("\(Brand.name), \(watts.map { "using \($0) watts" } ?? "power draw unknown")")
         }
     }
 

@@ -218,6 +218,29 @@ Expected behavior from the keys Intel Macs publish. **Not tested on an Intel Mac
 | Which port is charging | **Not available**: no `IOPortFeaturePowerSource` entries |
 | Accessory output, rated cycle count | **Not available** |
 
+### Desktop Macs (no battery)
+
+On a Mac mini, Mac Studio, iMac or Mac Pro the card swaps the battery for what a desktop can tell
+you. It switches on its own: when the first reading finds no battery, the desktop card and menu bar
+icon take over. Checked on a Mac mini (M6), macOS 27.2.
+
+| Shown | Source | Notes |
+|---|---|---|
+| Watts (dial, Power tile, menu bar "17 W") | SMC `PDTR`, falling back to `PSTR` | The whole Mac, after its built-in power supply. Both keys read the same watts (`PSTR` lags a second) and rose 12 W with six busy cores. The wall outlet sees a little more, by the supply's losses. |
+| Apps slice, energy impact by app | `proc_pid_rusage` `ri_energy_nj`, the kernel's per-process energy billing | Same source as the laptop's app list. Only processes PowerScope can read, so system daemons fall into "Rest of Mac". Each row's share is of the whole Mac's watts; hover for CPU % and idle wakeups per second. Not Activity Monitor's Energy Impact score, which Apple doesn't publish; this is measured watts. |
+| GPU slice and tile | IOReport `Energy Model` group, `GPU Energy` channel (nJ) | Private framework, the one `powermetrics` reads, loaded with `dlopen`/`dlsym`. On this chip the group has no CPU channel, so the CPU share comes from the per-app billing. |
+| Devices slice and rows | SMC `D{n}JV` × `D{n}JI` per USB-C port | Same as on a laptop. A hub or drive shows up with its draw. |
+| Rest of Mac | Whole Mac minus the measured slices | Memory, storage, the fan, the ports, system processes and supply losses. If the measured slices briefly overshoot the total (they refresh at different moments), they're scaled to fit. |
+| Cost a month | Time-weighted average watts over the last five minutes × 24 h × your price | A what-if for running like this around the clock. Price in Settings; starts at $0.18/kWh, the EIA's US residential average for January to May 2026. |
+| CPU % | `host_processor_info` load ticks, all cores | Public Mach API. |
+| Fan | SMC `FNum`, `F0Ac`, `F0Mn`, `F0Mx` | The SMC's long-standing fan keys. |
+| Chip °C, SSD °C | HID event system temperature sensors named `PMU tdie…` (hottest of them) and `NAND CH0 temp` | Private, loaded with `dlsym`. Used instead of the SMC's `T…` keys because the HID sensors carry names and the SMC keys' meanings on this chip aren't documented. |
+| Cool / Warm / Hot / Critical | `ProcessInfo.thermalState` | Public. |
+| Model name | IORegistry `IODeviceTree:/product` → `product-name` | "Mac mini (M6)". |
+
+The extra readings run only while the card is open. With the card closed the menu bar reads one SMC
+key every 10 seconds, as on a laptop, and the IOReport subscription and the HID client are closed.
+
 ## The genie
 
 The brief asked for a Metal `.distortionEffect` shader. Xcode 27 ships without the Metal compiler,
