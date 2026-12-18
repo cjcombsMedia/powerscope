@@ -119,3 +119,17 @@ This file follows the global project rule: one block per iteration, never rewrit
 - **Manual-equivalent:** ~10 h ESTIMATE (~$1,000); saved ~8 h, ~$800 ESTIMATE. Running: ~171.40 h,
   ~$17,140 ESTIMATE.
 
+## 2026-12-17 17:05 · Iteration 28 · Open it again, see the card
+
+- **Shipped:** opening PowerScope while it's already running (Finder, Spotlight, `open -a`, or the
+  Battery card on CJ's MacTools' notch shelf) now shows its card instead of doing nothing.
+- **Fixed:** a second open of the running menu-bar app was ignored (no reopen handler).
+- **Files:** 1 edited (`App.swift`) plus docs and 1 screenshot; 1 Debug build with tests, 1 Release
+  build and 1 install to /Applications.
+- **Tokens:** 46 in / 16,171 out / 538,523 cache writes / 11,491,493 cache reads (measured from the
+  CJ's MacTools session transcript, from the request through these docs), ~$6.93 ESTIMATE. Running
+  total: 6,080 / 1,482,306 / 12,391,857 / 427,101,204, ~$215.76 ESTIMATE.
+- **Plan usage:** Enterprise plan, no 5-hour window reported.
+- **Manual-equivalent:** ~1.5 h ESTIMATE (~$150); saved ~1.25 h, ~$125 ESTIMATE. Running: ~172.65 h,
+  ~$17,265 ESTIMATE.
+

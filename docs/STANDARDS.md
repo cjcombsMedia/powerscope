@@ -193,3 +193,11 @@ None. No network calls, no analytics. The Windows app uses Microsoft packages on
 - The file is named `LICENSE` at the repo root, where GitHub and Forgejo look for it.
 - Third-party files in the repo: only the Gradle wrapper (`android/gradlew`, `gradlew.bat`,
   `gradle/wrapper/gradle-wrapper.jar`), Apache 2.0, which keeps its own notices. MIT and Apache 2.0 can sit in one repo.
+
+## Opening it again (iteration 28)
+
+| Item | In use | Source | Checked |
+|---|---|---|---|
+| Reopen | `NSApplicationDelegate.applicationShouldHandleReopen(_:hasVisibleWindows:)` shows the card (and calls `PowerCoordinator.userIsHere()`), returning false. LaunchServices sends the reopen event whenever a running app is opened again (Finder, Spotlight, `open -a`, `NSWorkspace.openApplication`), accessory apps included. **Measured 2026-12-17:** PowerScope running with no card, 0 windows on screen (`CGWindowListCopyWindowInfo`); after `open -a`, 1 window, 404 × 879 points | AppKit | 2026-12-17 |
+| Callers | CJ's MacTools' notch shelf opens PowerScope from its Battery card with `NSWorkspace.openApplication`, passing `--open` so a PowerScope that isn't running starts with its card shown | CJ's MacTools iteration 58 | 2026-12-17 |
+
