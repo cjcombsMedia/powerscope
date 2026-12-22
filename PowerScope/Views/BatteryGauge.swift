@@ -8,6 +8,8 @@ struct BatteryGauge: View {
     let state: PowerState
     /// False while the card is still flying out; the ring fills once it lands.
     let revealed: Bool
+    /// macOS's charge limit, marked on the ring.
+    var limit: Int? = nil
 
     private let line: CGFloat = 12
 
@@ -25,6 +27,11 @@ struct BatteryGauge: View {
                         .stroke(AngularGradient(colors: [color.opacity(0.6), color], center: .center,
                                                 startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * max(fraction, 0.02))),
                                 style: StrokeStyle(lineWidth: line, lineCap: .round))
+                }
+                if let limit, revealed {
+                    let at = Double(limit) / 100
+                    Circle().trim(from: at - 0.005, to: at + 0.005).rotation(.degrees(-90))
+                        .stroke(Color.primary.opacity(0.75), style: StrokeStyle(lineWidth: line, lineCap: .butt))
                 }
                 if state == .charging && revealed {
                     ChargingSpark(fraction: fraction, line: line)
@@ -53,7 +60,7 @@ struct BatteryGauge: View {
         }
         .padding(line / 2)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Battery \(percent.map { "\(Int($0.rounded())) percent" } ?? "unknown")")
+        .accessibilityLabel("Battery \(percent.map { "\(Int($0.rounded())) percent" } ?? "unknown")\(limit.map { ", charge limit \($0) percent" } ?? "")")
     }
 
     private func arc(_ fraction: Double) -> some Shape {

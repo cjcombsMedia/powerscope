@@ -81,9 +81,10 @@ final class StatusItemController {
         let level = settings.colors.level(for: percent ?? 100)
         let appearance = button.effectiveAppearance
         let showText = settings.showPercentage && percent != nil
+        let limited = r.hasBattery && r.limits.current != nil
 
         // Skip redrawing when nothing visible changed (most polls).
-        let key = "\(percent.map { Int($0.rounded()) } ?? -1)|\(overlay)|\(level)|\(showText)|\(appearance.name.rawValue)"
+        let key = "\(percent.map { Int($0.rounded()) } ?? -1)|\(overlay)|\(level)|\(showText)|\(limited)|\(appearance.name.rawValue)"
         if key != lastKey {
             lastKey = key
             let image: NSImage
@@ -93,7 +94,7 @@ final class StatusItemController {
                 // The percentage is part of the image, so it can't drift from the battery (see BatteryGlyph).
                 let label = showText ? percent.map { "\(Int($0.rounded()))%" } : nil
                 image = BatteryGlyph.image(percent: percent, fill: level.nsColor, overlay: overlay, label: label,
-                                           appearance: appearance)
+                                           limited: limited, appearance: appearance)
                 if glyphCache.count >= 64 { glyphCache.removeAll() }
                 glyphCache[key] = image
             }
@@ -140,6 +141,13 @@ final class StatusItemController {
     }
 
     static func summary(_ r: PowerSnapshot) -> String {
+        guard r.hasBattery, let limit = r.limits.current else { return stateSummary(r) }
+        if r.isHoldingAtLimit { return "Holding at the \(limit)% charge limit" }
+        if r.isDrainingToLimit { return "Plugged in, easing down to the \(limit)% charge limit" }
+        return "\(stateSummary(r)), charge limit \(limit)%"
+    }
+
+    private static func stateSummary(_ r: PowerSnapshot) -> String {
         switch r.state {
         case .charging: "Charging"
         case .holding: "Plugged in, not charging"

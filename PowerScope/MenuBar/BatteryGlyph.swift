@@ -2,7 +2,8 @@ import AppKit
 
 /// The menu bar battery: an outline in the menu bar's text color, a fill in the charge color,
 /// and a bolt (charging) or plug (plugged in, not charging) knocked out of the middle.
-/// Not a template image, so the menu bar keeps the color.
+/// Not a template image, so the menu bar keeps the color. A small shield after the battery means
+/// macOS is limiting the charge to protect it.
 ///
 /// The percentage is drawn into the same image rather than set as the button's title. AppKit places
 /// a title and an image separately, and on a 1x display with a 24 pt menu bar the two ended up 2 px
@@ -14,13 +15,20 @@ enum BatteryGlyph {
     static let size = NSSize(width: 27, height: 13)
     static let labelFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
     private static let labelGap: CGFloat = 4
+    private static let shieldGap: CGFloat = 3
     /// The vertical center of the battery body (see `body` in `draw`).
     private static let bodyCenterY: CGFloat = 6.5
 
     static func image(percent: Double?, fill: NSColor, overlay: Overlay, label: String? = nil,
-                      appearance: NSAppearance) -> NSImage {
-        render(glyphWidth: size.width, label: label, appearance: appearance) {
+                      limited: Bool = false, appearance: NSAppearance) -> NSImage {
+        let shield = limited ? shieldImage : nil
+        let shieldWidth = shield.map { ceil($0.size.width) + shieldGap } ?? 0
+        return render(glyphWidth: size.width + shieldWidth, label: label, appearance: appearance) {
             draw(percent: percent, fill: fill, overlay: overlay)
+            if let shield {
+                let s = shield.size
+                shield.draw(in: NSRect(x: size.width + shieldGap, y: bodyCenterY - s.height / 2, width: s.width, height: s.height))
+            }
         }
     }
 
@@ -69,6 +77,12 @@ enum BatteryGlyph {
         }
         image.isTemplate = false
         return image
+    }
+
+    private static var shieldImage: NSImage? {
+        let style = NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [.white, .systemGreen]))
+        return NSImage(systemSymbolName: ChargeLimits.symbol, accessibilityDescription: nil)?.withSymbolConfiguration(style)
     }
 
     /// "85%", with the text's ink centered on the battery body. The baseline is rounded to a whole

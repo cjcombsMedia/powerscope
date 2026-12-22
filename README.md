@@ -186,6 +186,7 @@ at once. It used to take up to 60 s.
 | Health | full-charge mAh ÷ design mAh: `AppleRawMaxCapacity` or `BatteryData → FullChargeCapacity`, over `DesignCapacity` | On Apple silicon `MaxCapacity` is a percentage (100), so it can't be used for health. Shown capped at 100%. |
 | Temperature | `Temperature` (0.01 °C), then `VirtualTemperature` | |
 | Charge on hold | `ChargerData → NotChargingReason` ≠ 0 | |
+| Charge limit (shield, ring mark, "Limit 80%") | `/Library/Preferences/com.apple.powerd.charging.plist` → `policies`: `manualChargeLimit` is the limit from System Settings, `optimizedBatteryCharging` is a temporary hold. The lowest one is in force. | A file, not the IORegistry. Decoded again only when its date changes. `pmset -g battlimit` prints the same list, but the call behind it needs a private Apple entitlement. Checked on macOS 27.3 only; if the file is missing or changes shape, no limit is shown. |
 
 **macOS 27 moved things.** On this Mac (MacBook Air 15" M3, macOS 27.0.1), `Temperature`,
 `DesignCapacity`, `AppleRawMaxCapacity` and `NominalChargeCapacity` are no longer top-level keys on

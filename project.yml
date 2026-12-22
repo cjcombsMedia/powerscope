@@ -43,6 +43,7 @@ targets:
       - path: PowerScopeTests
       - path: PowerScope/Power/PowerSnapshot.swift
       - path: PowerScope/Power/DesktopMath.swift
+      - path: PowerScope/Power/ChargeLimitReader.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cjcombs.powerscope.tests

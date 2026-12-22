@@ -4,7 +4,7 @@ import IOKit.ps
 
 /// Every IOKit call PowerScope makes is in this file, except the two private frameworks a desktop
 /// Mac's card reads (IOReport for the GPU, the HID event system for temperatures), which are in
-/// DesktopSensors.swift.
+/// DesktopSensors.swift. Charge limits come from a file, in ChargeLimitReader.swift.
 ///
 /// Charge %, charging state, time estimates and the adapter's rating come from the public
 /// IOPowerSources API. Everything else (live watts, temperature, health, which port is charging)
@@ -133,6 +133,7 @@ enum PowerReader {
         if let charger = battery?[Registry.chargerData] as? [String: Any], let reason = int(charger[Registry.notChargingReason]) {
             s.chargeInhibited = reason != 0
         }
+        if s.hasBattery { s.limits = ChargeLimitReader.read() }
 
         // Battery voltage and current
         let mV = double(battery?[Registry.voltage]) ?? double(batteryData?[Registry.voltage]) ?? double(pack?[Registry.voltage])

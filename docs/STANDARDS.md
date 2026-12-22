@@ -181,6 +181,13 @@ undocumented key and channel below was read on this Mac with a probe before the 
 | CI | `.forgejo/workflows/ci.yml`: `./check.sh` on the self-hosted `macos` runner on TANSTAFL, every PR and push to `main` | Same layout as CJ's MacTools | Moved from `.github/workflows/`, since GitHub is now a read-only archive. The Windows job (`check.ps1`) has no Forgejo runner, so it's run by hand on the PC for now. |
 | Install script | `install-mac.sh --pull` is plain `git pull --ff-only origin main` | Global rules (ghx retired 2026-12-04) | The `ghx` account picker is gone from the script and INSTALL.md. |
 
+## Charge limits (iteration 29)
+
+| Item | Finding | Source | Checked |
+|---|---|---|---|
+| Charge Limit | Needs macOS 26.4 or later and Apple silicon. The Mac charges to within a few points of the limit. With a limit or Optimized Charging on, it still charges to 100% occasionally to keep its estimate accurate. | [Apple Support 102338](https://support.apple.com/en-us/102338) | 2026-12-22 |
+| Reading the limit | `IOPSCopyBatteryLevelLimits` returns nil without `com.apple.private.iokit.soc-limit`. powerd's policy file is world-readable and matches `pmset -g battlimit`. Undocumented. | Tested on macOS 27.3 (26C62), Mac17,9 | 2026-12-22 |
+
 ## External services
 
 None. No network calls, no analytics. The Windows app uses Microsoft packages only (Windows App SDK, Win2D).
