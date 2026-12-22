@@ -2,7 +2,9 @@ import Foundation
 import IOKit
 import IOKit.ps
 
-/// Every IOKit call PowerScope makes is in this file.
+/// Every IOKit call PowerScope makes is in this file, except the two private frameworks a desktop
+/// Mac's card reads (IOReport for the GPU, the HID event system for temperatures), which are in
+/// DesktopSensors.swift. Charge limits come from a file, in ChargeLimitReader.swift.
 ///
 /// Charge %, charging state, time estimates and the adapter's rating come from the public
 /// IOPowerSources API. Everything else (live watts, temperature, health, which port is charging)
@@ -131,6 +133,7 @@ enum PowerReader {
         if let charger = battery?[Registry.chargerData] as? [String: Any], let reason = int(charger[Registry.notChargingReason]) {
             s.chargeInhibited = reason != 0
         }
+        if s.hasBattery { s.limits = ChargeLimitReader.read() }
 
         // Battery voltage and current
         let mV = double(battery?[Registry.voltage]) ?? double(batteryData?[Registry.voltage]) ?? double(pack?[Registry.voltage])
@@ -155,6 +158,12 @@ enum PowerReader {
             s.systemLoadW = mW / 1000
         } else if let inW = s.incomingW, let bW = s.batteryW {
             s.systemLoadW = max(0, inW - bW)
+        }
+        // Desktops have no battery entry and no telemetry. The SMC's DC-in sensor is the whole Mac:
+        // everything its built-in power supply delivers. The system-total sensor is the fallback.
+        if !s.hasBattery, s.systemLoadW == nil, let w = desktopWatts() {
+            s.incomingW = w
+            s.systemLoadW = w
         }
         // Adapter and port
         if s.externalConnected != false {
@@ -209,9 +218,40 @@ enum PowerReader {
         return LiveReading(incoming: max(0, input), battery: smc.float(SMCKey.batteryPower))
     }
 
+    /// A desktop Mac's whole draw. Checked on a Mac mini (M6), macOS 27.2: `PDTR` and `PSTR` read the
+    /// same watts, with `PSTR` one second behind, and both rose 12 W with six busy cores.
+    private static func desktopWatts() -> Double? {
+        guard let smc = SMC.shared else { return nil }
+        return (smc.float(SMCKey.dcInPower) ?? smc.float(SMCKey.systemTotal)).map { max(0, $0) }
+    }
+
+    /// The first fan's speed and range, and how many fans there are. nil on a fanless Mac.
+    /// `FNum`, `F0Ac`, `F0Mn` and `F0Mx` are the SMC's long-standing fan keys.
+    static func fan() -> FanReading? {
+        guard let smc = SMC.shared, let count = smc.uint(SMCKey.fanCount), count > 0,
+              let rpm = smc.float(SMCKey.fanActual) else { return nil }
+        return FanReading(rpm: max(0, rpm), minRPM: smc.float(SMCKey.fanMin), maxRPM: smc.float(SMCKey.fanMax),
+                          count: Int(count))
+    }
+
+    /// "Mac mini (M6)": `product-name` on the device tree's `product` node (Apple silicon). nil on
+    /// Intel, which doesn't have it.
+    static func modelName() -> String? {
+        let entry = IORegistryEntryFromPath(kIOMainPortDefault, "IODeviceTree:/product")
+        guard entry != 0 else { return nil }
+        defer { IOObjectRelease(entry) }
+        guard let data = property(entry, "product-name") as? Data else { return nil }
+        return string(String(decoding: data.prefix { $0 != 0 }, as: UTF8.self))
+    }
+
     private enum SMCKey {
-        static let dcInPower = "PDTR"      // W, power coming in from the adapter
+        static let dcInPower = "PDTR"      // W, power coming in from the adapter (desktops: the power supply)
+        static let systemTotal = "PSTR"    // W, the whole system
         static let batteryPower = "SBAP"   // W, battery; sign checked at run time
+        static let fanCount = "FNum"       // ui8
+        static let fanActual = "F0Ac"      // rpm
+        static let fanMin = "F0Mn"
+        static let fanMax = "F0Mx"
         // Per port n: "D{n}JV" volts and "D{n}JI" amps the port is supplying to a device. Index n is the
         // same index PowerOutDetails reports as PortIndex, and matched USB-C port n on this Mac.
         static func outVoltage(_ n: Int) -> String { "D\(n)JV" }
@@ -534,6 +574,17 @@ private final class SMC {
         guard let out = call(&read) else { return nil }
         let value = withUnsafeBytes(of: out.bytes) { Double($0.loadUnaligned(as: Float32.self)) }
         return value.isFinite ? value : nil
+    }
+
+    /// A key's value when the SMC stores it as an unsigned integer ("ui8 ", "ui16", "ui32").
+    func uint(_ key: String) -> UInt32? {
+        var info = Param(key: Self.fourCC(key), command: Command.keyInfo)
+        guard let keyInfo = call(&info), [Self.fourCC("ui8 "), Self.fourCC("ui16"), Self.fourCC("ui32")].contains(keyInfo.keyInfo.dataType),
+              (1...4).contains(keyInfo.keyInfo.dataSize) else { return nil }
+        var read = Param(key: Self.fourCC(key), command: Command.readKey)
+        read.keyInfo.dataSize = keyInfo.keyInfo.dataSize
+        guard let out = call(&read) else { return nil }
+        return withUnsafeBytes(of: out.bytes) { Array($0.prefix(Int(keyInfo.keyInfo.dataSize))) }.reduce(0) { $0 << 8 | UInt32($1) }
     }
 
     private enum Command {

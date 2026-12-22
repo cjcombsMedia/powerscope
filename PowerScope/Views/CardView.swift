@@ -39,7 +39,7 @@ struct CardView: View {
                 .opacity(model.showSettings ? 0 : 1)
                 .allowsHitTesting(!model.showSettings)
             if model.showSettings {
-                SettingsView(settings: settings) {
+                SettingsView(settings: settings, desktop: r.isDesktop) {
                     withAnimation(.easeInOut(duration: 0.25)) { model.showSettings = false }
                 }
                 .transition(.opacity.combined(with: .offset(y: 6)))
@@ -50,15 +50,32 @@ struct CardView: View {
         .background { background }
     }
 
-    private var dashboard: some View {
+    @ViewBuilder private var dashboard: some View {
+        if r.isDesktop {
+            desktopDashboard
+        } else {
+            VStack(spacing: 10) {
+                header
+                hero
+                PowerFlowView(reading: r)
+                tiles
+                ConnectionBadge(reading: r)
+                HealthStrip(reading: r)
+                SparklineView(history: monitor.history, window: PowerMonitor.historyWindow)
+                TopUsersView(meter: monitor.energy, reading: r)
+            }
+        }
+    }
+
+    /// A Mac with no battery: where the watts go, what it would cost, and the chip's vitals.
+    private var desktopDashboard: some View {
         VStack(spacing: 10) {
             header
-            hero
+            DesktopSummary(meter: monitor.energy, reading: r, history: monitor.history,
+                           pricePerKWh: settings.electricityPrice, revealed: model.revealed)
             PowerFlowView(reading: r)
-            tiles
-            ConnectionBadge(reading: r)
-            HealthStrip(reading: r)
-            SparklineView(history: monitor.history, window: PowerMonitor.historyWindow)
+            DesktopTiles(reading: r)
+            SparklineView(history: monitor.history, window: PowerMonitor.historyWindow, desktop: true)
             TopUsersView(meter: monitor.energy, reading: r)
         }
     }
@@ -95,7 +112,7 @@ struct CardView: View {
 
     private var sourceLine: String {
         switch r.externalConnected {
-        case true?: r.hasBattery ? "On power adapter" : "On power"
+        case true?: r.hasBattery ? "On power adapter" : "Built-in power supply"
         case false?: "On battery"
         case nil: "Power source unknown"
         }
@@ -106,7 +123,7 @@ struct CardView: View {
     private var hero: some View {
         HStack(spacing: 16) {
             BatteryGauge(percent: r.hasBattery ? r.chargePercent : nil, color: level.color, state: r.state,
-                         revealed: model.revealed)
+                         revealed: model.revealed, limit: r.hasBattery ? r.limits.current : nil)
                 .frame(width: 118, height: 118)
             VStack(alignment: .leading, spacing: 5) {
                 Text(title)
@@ -120,16 +137,28 @@ struct CardView: View {
                     .monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
                     .contentTransition(.opacity)
-                StatePill(state: r.state)
-                    .padding(.top, 2)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { pills }
+                    VStack(alignment: .leading, spacing: 4) { pills }
+                }
+                .padding(.top, 2)
             }
             .animation(.numberChange, value: detail)
             Spacer(minLength: 0)
         }
     }
 
+    @ViewBuilder private var pills: some View {
+        StatePill(state: r.state, drainingToLimit: r.isDrainingToLimit)
+        if r.hasBattery, let limit = r.limits.manual ?? r.limits.optimizedHold {
+            LimitPill(text: r.limits.manual != nil ? "Limit \(limit)%" : "Hold \(limit)%")
+        }
+    }
+
     private var title: String {
-        switch r.state {
+        if r.isDrainingToLimit { return "Easing to Limit" }
+        if r.isHoldingAtLimit { return r.limits.isOptimizedHold ? "Charging on Hold" : "Charged to Limit" }
+        return switch r.state {
         case .charging: "Charging"
         case .holding: "Not Charging"
         case .full: "Fully Charged"
@@ -141,6 +170,7 @@ struct CardView: View {
     }
 
     private var detail: String {
+        if let note = limitNote { return note }
         switch r.state {
         case .charging:
             if let m = r.minutesToFull { return "Full in about \(Format.durationPhrase(minutes: m))." }
@@ -164,6 +194,26 @@ struct CardView: View {
         case .unknown:
             return "Waiting for the first reading."
         }
+    }
+
+    /// What the charge limit is doing, when it explains the reading better than the state does.
+    private var limitNote: String? {
+        guard let limit = r.limits.current else { return nil }
+        if r.isDrainingToLimit {
+            return "The charge is above the \(limit)% \(r.limits.isOptimizedHold ? "hold" : "limit"), so the Mac uses the battery first."
+        }
+        if r.isPastManualLimit, let manual = r.limits.manual, !r.limits.isOptimizedHold {
+            return "Past your \(manual)% limit. macOS sometimes charges fully to keep its battery estimate accurate."
+        }
+        if r.isHoldingAtLimit {
+            guard r.limits.isOptimizedHold else { return "Your \(limit)% limit protects the battery. The adapter runs the Mac." }
+            let then = r.limits.manual.map { " Your limit is \($0)%." } ?? ""
+            return "Optimized Charging is waiting at \(limit)%.\(then) The adapter runs the Mac."
+        }
+        if r.state == .charging {
+            return "Charging to \(limit)%, \(r.limits.isOptimizedHold ? "where Optimized Charging waits" : "your charge limit")."
+        }
+        return nil
     }
 
     // MARK: Tiles
@@ -223,8 +273,10 @@ struct CardView: View {
             let (value, unit) = Format.duration(minutes: m)
             return .number(value, unit: unit)
         }
+        if r.isDrainingToLimit { return ("Time", .dash, "easing to limit") }
         switch r.state {
-        case .charging: return ("To Full", minutes(r.minutesToFull), "until 100%")
+        // macOS doesn't say whether its estimate runs to the limit or to 100%.
+        case .charging: return ("To Full", minutes(r.minutesToFull), r.limits.current == nil ? "until 100%" : "macOS estimate")
         case .onBattery: return ("Remaining", minutes(r.minutesToEmpty), "on battery")
         case .drainingOnAdapter: return ("Remaining", minutes(r.minutesToEmpty), "at this rate")
         case .holding, .full: return ("Time", .dash, "on adapter")
@@ -252,8 +304,30 @@ struct CardView: View {
     }
 }
 
+private struct LimitPill: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: ChargeLimits.symbol)
+                .font(.system(size: 9, weight: .bold))
+            Text(text)
+                .font(.system(size: 10, weight: .semibold))
+                .monospacedDigit()
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .foregroundStyle(Palette.charge)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(Capsule().fill(Palette.charge.opacity(0.14)))
+        .help("macOS is limiting the charge to protect the battery. Change it in System Settings > Battery > Charging.")
+    }
+}
+
 private struct StatePill: View {
     let state: PowerState
+    var drainingToLimit = false
 
     var body: some View {
         HStack(spacing: 4) {
@@ -262,6 +336,8 @@ private struct StatePill: View {
             Text(label)
                 .font(.system(size: 10, weight: .semibold))
         }
+        .lineLimit(1)
+        .fixedSize()
         .foregroundStyle(tint)
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
@@ -272,7 +348,7 @@ private struct StatePill: View {
         switch state {
         case .charging: "Power in"
         case .holding, .full: "On adapter"
-        case .drainingOnAdapter: "Battery assisting"
+        case .drainingOnAdapter: drainingToLimit ? "Power out" : "Battery assisting"
         case .onBattery: "Power out"
         case .noBattery: "Adapter only"
         case .unknown: "Waiting"
@@ -283,7 +359,7 @@ private struct StatePill: View {
         switch state {
         case .charging: "arrow.down.circle.fill"
         case .holding, .full, .noBattery: "powerplug.fill"
-        case .drainingOnAdapter: "exclamationmark.triangle.fill"
+        case .drainingOnAdapter: drainingToLimit ? "arrow.up.circle.fill" : "exclamationmark.triangle.fill"
         case .onBattery: "arrow.up.circle.fill"
         case .unknown: "ellipsis.circle.fill"
         }

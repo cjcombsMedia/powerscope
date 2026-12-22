@@ -47,6 +47,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Opened again while already running (Finder, Spotlight, `open -a`, or the Battery card on
+    /// CJ's MacTools' notch shelf): show the card. An accessory app has no window for macOS to
+    /// bring forward, so without this a second open does nothing visible.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard panel != nil, power != nil else { return false }   // debug renders return before these exist
+        power.userIsHere()
+        panel.show()
+        return false
+    }
+
     private func showMenu() {
         settings.refreshLoginStatus()
         let menu = NSMenu()

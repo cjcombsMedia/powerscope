@@ -161,6 +161,33 @@ Checked 2026-11-30.
 | CI | `.github/workflows/ci.yml`: `./check.sh` on `xcode-27` (macOS 27, Xcode 27.1 pinned through `DEVELOPER_DIR`) and `./check.ps1` on `windows-latest` (Windows Server 2025, x64) with `actions/setup-dotnet@v5` reading `global.json` (.NET SDK 10.0.404); on every pull request and push to `main`; unsigned, no secrets | [runner-images README](https://github.com/actions/runner-images), [Xcode 27 image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md), [Windows 2025 image](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-VS2026-Readme.md), [setup-dotnet](https://github.com/actions/setup-dotnet) | **Differed from what I'd have assumed:** Xcode 27 isn't on `macos-latest` (macOS 26); it has its own `xcode-27` label on a macOS 27 image. The Windows image already carries SDK 10.0.404, so setup-dotnet is a pin, not a download. `windows-11-arm` is not used: setup-dotnet has an open intermittent crash on it ([actions/setup-dotnet#793](https://github.com/actions/setup-dotnet/issues/793)). |
 | Script modes | `check.sh` committed `100755` | — | It had been committed from Windows as `100644`, so `./check.sh` failed with "permission denied" on every Mac and would have failed CI. |
 
+## Desktop Macs, tests and Forgejo CI (iteration 27)
+
+Checked 2026-12-05 on a Mac mini (M6), `Mac18,5`, macOS 27.2.1 (26B131), Xcode 27.2 (27B52). Every
+undocumented key and channel below was read on this Mac with a probe before the app used it.
+
+| Framework / API | Used for | Reference | Notes |
+|---|---|---|---|
+| SMC `PSTR` (system total), with `PDTR` | A desktop's whole draw | SMC `#KEY` enumeration on this Mac (2,066 keys) | **Undocumented.** No battery, so no `AppleSmartBattery` and no `PowerTelemetryData`; `PDTR` alone is the whole Mac. `PSTR` tracks it one second behind. Idle 6 W, 17 W under light work, 30 W with six busy cores. |
+| SMC `FNum`, `F0Ac`, `F0Mn`, `F0Mx` | Fan rpm and range | Same enumeration | Long-standing fan keys; `FNum` is `ui8`, so `SMC.uint(_:)` was added beside `float(_:)`. This Mac: 1 fan, 1,000–4,900 rpm. |
+| IOReport (`libIOReport.dylib`): `IOReportCopyChannelsInGroup`, `IOReportCreateSubscription`, `IOReportCreateSamples`, `IOReportCreateSamplesDelta`, `IOReportChannelGetChannelName`, `IOReportChannelGetUnitLabel`, `IOReportSimpleGetIntegerValue` | GPU watts | No public documentation or header. Channel list from `IOReportCopyAllChannels` on this Mac | **Private.** Loaded with `dlopen`/`dlsym` (not linked), so a missing symbol means "not available", not a launch failure. **Differed from what I'd have assumed:** on this chip "Energy Model" holds only `GPU Energy` (nJ) and PCIe channels. There is no `CPU Energy`, `ANE` or `DRAM` channel as on earlier Apple silicon, so the CPU share comes from per-process billing. No privileges needed. |
+| HID event system (IOKit exports, no header): `IOHIDEventSystemClientCreate`, `…SetMatching`, `…CopyServices`, `IOHIDServiceClientCopyProperty`, `IOHIDServiceClientCopyEvent`, `IOHIDEventGetFloatValue` | Chip and SSD temperatures | No public documentation. Matching: usage page `0xFF00`, usage 5; event type 15 (temperature), field `15 << 16` | **Private**, loaded with `dlsym`. This Mac: 31 `PMU`/`PMU2 tdie…` die sensors, 13 `tdev…`, `NAND CH0 temp`. Chosen over the SMC's 135 float `T…` keys because the HID sensors name themselves and the SMC keys' meanings on this chip aren't documented. |
+| Mach `host_processor_info(PROCESSOR_CPU_LOAD_INFO)` | CPU % | `mach/host_info.h`, `mach/processor_info.h` in the macOS 27.2 SDK | Public. The returned array is `vm_deallocate`d after each read. |
+| `proc_pid_rusage(RUSAGE_INFO_V6)`: `ri_pkg_idle_wkups`, `ri_interrupt_wkups` | Wakeups per second per app | `sys/resource.h` in the macOS 27.2 SDK | Public. **Found while probing:** `ri_user_time` / `ri_system_time` are **Mach time units** (41.67 ns on Apple silicon), not nanoseconds, so the app list's CPU % had been 24× too low. It had never been shown, so nothing visible was wrong until the tooltip used it. Now converted with `mach_timebase_info`. |
+| IORegistry `IODeviceTree:/product` `product-name` | "Mac mini (M6)" | `ioreg -p IODeviceTree -n product` | Undocumented; not on `IOPlatformExpertDevice` on this Mac. |
+| `ProcessInfo.thermalState` | Cool / Warm / Hot / Critical | [thermalState](https://developer.apple.com/documentation/foundation/processinfo/thermalstate-swift.property) | Public; already used for load shedding (iteration 13). |
+| Electricity price default | $0.18/kWh | EIA Monthly Energy Review, August 2026: residential average 18.11¢/kWh for January to May 2026 ([EIA electricity data](https://www.eia.gov/electricity/monthly/)) | A smart default; Settings changes it. |
+| XCTest unit-test bundle (`PowerScopeTests`) | Logic tests for the breakdown, cost projection, CPU-load math and desktop detection | [XCTest](https://developer.apple.com/documentation/xctest) | No app host: the pure files are compiled into the bundle, so `check.sh` runs `xcodebuild test` unsigned. 13 tests. |
+| CI | `.forgejo/workflows/ci.yml`: `./check.sh` on the self-hosted `macos` runner on TANSTAFL, every PR and push to `main` | Same layout as CJ's MacTools | Moved from `.github/workflows/`, since GitHub is now a read-only archive. The Windows job (`check.ps1`) has no Forgejo runner, so it's run by hand on the PC for now. |
+| Install script | `install-mac.sh --pull` is plain `git pull --ff-only origin main` | Global rules (ghx retired 2026-12-04) | The `ghx` account picker is gone from the script and INSTALL.md. |
+
+## Charge limits (iteration 29)
+
+| Item | Finding | Source | Checked |
+|---|---|---|---|
+| Charge Limit | Needs macOS 26.4 or later and Apple silicon. The Mac charges to within a few points of the limit. With a limit or Optimized Charging on, it still charges to 100% occasionally to keep its estimate accurate. | [Apple Support 102338](https://support.apple.com/en-us/102338) | 2026-12-22 |
+| Reading the limit | `IOPSCopyBatteryLevelLimits` returns nil without `com.apple.private.iokit.soc-limit`. powerd's policy file is world-readable and matches `pmset -g battlimit`. Undocumented. | Tested on macOS 27.3 (26C62), Mac17,9 | 2026-12-22 |
+
 ## External services
 
 None. No network calls, no analytics. The Windows app uses Microsoft packages only (Windows App SDK, Win2D).
@@ -173,3 +200,11 @@ None. No network calls, no analytics. The Windows app uses Microsoft packages on
 - The file is named `LICENSE` at the repo root, where GitHub and Forgejo look for it.
 - Third-party files in the repo: only the Gradle wrapper (`android/gradlew`, `gradlew.bat`,
   `gradle/wrapper/gradle-wrapper.jar`), Apache 2.0, which keeps its own notices. MIT and Apache 2.0 can sit in one repo.
+
+## Opening it again (iteration 28)
+
+| Item | In use | Source | Checked |
+|---|---|---|---|
+| Reopen | `NSApplicationDelegate.applicationShouldHandleReopen(_:hasVisibleWindows:)` shows the card (and calls `PowerCoordinator.userIsHere()`), returning false. LaunchServices sends the reopen event whenever a running app is opened again (Finder, Spotlight, `open -a`, `NSWorkspace.openApplication`), accessory apps included. **Measured 2026-12-17:** PowerScope running with no card, 0 windows on screen (`CGWindowListCopyWindowInfo`); after `open -a`, 1 window, 404 × 879 points | AppKit | 2026-12-17 |
+| Callers | CJ's MacTools' notch shelf opens PowerScope from its Battery card with `NSWorkspace.openApplication`, passing `--open` so a PowerScope that isn't running starts with its card shown | CJ's MacTools iteration 58 | 2026-12-17 |
+

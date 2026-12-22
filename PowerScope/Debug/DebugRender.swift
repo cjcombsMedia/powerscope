@@ -13,10 +13,15 @@ enum DebugRender {
 
         let monitor = PowerMonitor(settings: settings)
         // Two energy samples, so the new section renders with real apps instead of "Measuring…".
+        // A desktop's GPU and CPU readings also need two samples, taken across the same wait.
+        let desktopSampler = DesktopSampler()
+        _ = desktopSampler.sample()
         monitor.energy.start()
         RunLoop.current.run(until: Date().addingTimeInterval(2.8))
         var check = LiveBatteryCheck()
-        let live = check.combine(PowerReader.read())
+        var live = check.combine(PowerReader.read())
+        if !live.hasBattery { live.desktop = desktopSampler.sample() }
+        desktopSampler.stop()
         let scenarios: [(String, PowerSnapshot, NSAppearance.Name, Bool)] = [
             ("live-dark", live, .darkAqua, false),
             ("live-light", live, .aqua, false),
@@ -24,7 +29,16 @@ enum DebugRender {
             ("usbc-draining-light", usbCDraining, .aqua, false),
             ("battery-dark", onBattery, .darkAqua, false),
             ("holding-light", holding, .aqua, false),
+            ("limit-80-dark", limited(80, at: 80), .darkAqua, false),
+            ("limit-80-light", limited(80, at: 80), .aqua, false),
+            ("limit-95-optimized-dark", limited(95, hold: 80, at: 80), .darkAqua, false),
+            ("limit-80-draining-dark", limited(80, at: 92, batteryW: -14.2), .darkAqua, false),
+            ("limit-80-past-dark", limited(80, at: 100), .darkAqua, false),
+            ("limit-80-charging-light", limited(80, at: 61, batteryW: 38), .aqua, false),
             ("intel-dark", intel, .darkAqua, false),
+            ("desktop-busy-dark", desktopBusy, .darkAqua, false),
+            ("desktop-busy-light", desktopBusy, .aqua, false),
+            ("desktop-settings-dark", desktopBusy, .darkAqua, true),
             ("settings-dark", magSafeCharging, .darkAqua, true),
             ("settings-light", usbCDraining, .aqua, true),
         ]
@@ -142,6 +156,19 @@ enum DebugRender {
         return s
     }
 
+    /// Plugged in with a charge limit. macOS says "charged" once it gets there.
+    private static func limited(_ manual: Int, hold: Int? = nil, at percent: Double, batteryW: Double = 0.1) -> PowerSnapshot {
+        var s = holding
+        s.chargePercent = percent
+        s.limits = ChargeLimits(manual: manual, optimizedHold: hold)
+        s.fullyCharged = batteryW < 1 && hold == nil
+        s.batteryW = batteryW
+        s.isCharging = batteryW > 1
+        s.incomingW = max(0, 12.4 + batteryW)
+        s.minutesToFull = batteryW > 1 ? 48 : nil
+        return s
+    }
+
     /// What an Intel MacBook reports: no telemetry, no port entries, older keys.
     private static var intel: PowerSnapshot {
         var s = PowerSnapshot()
@@ -157,6 +184,21 @@ enum DebugRender {
         s.fullChargeCapacity = 6022
         s.temperatureC = 31.0
         s.telemetryDate = Date().addingTimeInterval(-42)   // no live sensors: the pill shows the data's age
+        return s
+    }
+
+    /// A Mac mini under load, warm, powering a phone over USB-C.
+    private static var desktopBusy: PowerSnapshot {
+        var s = PowerSnapshot()
+        s.date = Date()
+        s.externalConnected = true
+        s.incomingW = 48.6
+        s.systemLoadW = 48.6
+        s.isLive = true
+        s.accessoryOutputs = [AccessoryOutput(portIndex: 1, watts: 7.9, voltage: 5.12, current: 1.54, portNumber: 1, deviceName: "iPhone")]
+        s.desktop = DesktopReading(modelName: "Mac mini (M6)", gpuW: 11.2, gpuSupported: true, cpuLoad: 63, cpuCores: 12,
+                                   fan: FanReading(rpm: 2_430, minRPM: 1_000, maxRPM: 4_900), chipTemperatureC: 78.4,
+                                   chipSensorCount: 31, ssdTemperatureC: 47, thermal: .fair)
         return s
     }
 
@@ -184,7 +226,8 @@ enum DebugRender {
             let wobble = sin(t / 9) * 0.18 + sin(t / 3.1) * 0.07
             return PowerSample(date: now.addingTimeInterval(-298 + t * 2),
                                incomingW: s.incomingW.map { max(0, $0 * (1 + wobble * 0.4)) },
-                               systemLoadW: s.systemLoadW.map { max(0, $0 * (1 + wobble + (k > 110 && k < 125 ? 0.6 : 0))) })
+                               systemLoadW: s.systemLoadW.map { max(0, $0 * (1 + wobble + (k > 110 && k < 125 ? 0.6 : 0))) },
+                               gpuW: s.desktop?.gpuW.map { max(0, $0 * (1 + wobble * 1.5)) })
         }
     }
 
@@ -195,6 +238,7 @@ enum DebugRender {
         let scale: CGFloat = 4
         let cell = NSSize(width: 72, height: 24)
         let size = NSSize(width: cell.width * CGFloat(states.count), height: cell.height * 2)
+        let limitedColumns: Set = [1, 5]      // shown with the charge limit shield
         let image = NSImage(size: NSSize(width: size.width * scale, height: size.height * scale), flipped: false) { _ in
             for (row, name) in [NSAppearance.Name.aqua, .darkAqua].enumerated() {
                 let appearance = NSAppearance(named: name)!
@@ -204,7 +248,8 @@ enum DebugRender {
                 for (col, state) in states.enumerated() {
                     // With the percentage, as the menu bar shows it by default.
                     let glyph = BatteryGlyph.image(percent: state.0, fill: settings.colors.level(for: state.0).nsColor,
-                                                   overlay: state.1, label: "\(Int(state.0))%", appearance: appearance)
+                                                   overlay: state.1, label: "\(Int(state.0))%", limited: limitedColumns.contains(col),
+                                                   appearance: appearance)
                     let g = glyph.size
                     let origin = NSPoint(x: (CGFloat(col) * cell.width + (cell.width - g.width) / 2) * scale,
                                          y: y + (cell.height - g.height) / 2 * scale)

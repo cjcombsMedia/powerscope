@@ -13,6 +13,8 @@ struct PowerSnapshot: Equatable {
     var fullyCharged: Bool?
     /// The charger is holding the charge (Optimized Charging, a charge limit, heat).
     var chargeInhibited: Bool?
+    /// The charge limits macOS has in force.
+    var limits = ChargeLimits()
 
     // Power flow, in watts
     var incomingW: Double?            // adapter → Mac
@@ -43,7 +45,76 @@ struct PowerSnapshot: Equatable {
     /// When the battery's IORegistry entry last refreshed.
     var telemetryDate: Date?
 
+    /// Desktop Macs (no battery) only, and only while the card is open: GPU, CPU, fan, temperatures.
+    var desktop: DesktopReading?
+
     static let empty = PowerSnapshot()
+}
+
+/// What a desktop Mac's card shows in place of the battery. Every value is optional for the same
+/// reason as the snapshot's: nil means this Mac doesn't report it.
+struct DesktopReading: Equatable {
+    /// "Mac mini (M6)", from the IORegistry.
+    var modelName: String?
+    /// The GPU's own energy counter (IOReport), in watts. Needs two samples.
+    var gpuW: Double?
+    var gpuSupported = false
+    /// All cores, 0–100. Needs two samples.
+    var cpuLoad: Double?
+    var cpuCores: Int?
+    var fan: FanReading?
+    /// The hottest of the chip's die sensors, and how many there are.
+    var chipTemperatureC: Double?
+    var chipSensorCount = 0
+    var ssdTemperatureC: Double?
+    var thermal: ThermalLevel = .nominal
+}
+
+struct FanReading: Equatable {
+    var rpm: Double
+    var minRPM: Double?
+    var maxRPM: Double?
+    var count = 1
+}
+
+/// `ProcessInfo.thermalState`, in words.
+enum ThermalLevel: Int, Equatable {
+    case nominal, fair, serious, critical
+
+    init(_ state: ProcessInfo.ThermalState) {
+        switch state {
+        case .nominal: self = .nominal
+        case .fair: self = .fair
+        case .serious: self = .serious
+        case .critical: self = .critical
+        @unknown default: self = .nominal
+        }
+    }
+
+    var word: String {
+        switch self {
+        case .nominal: "Cool"
+        case .fair: "Warm"
+        case .serious: "Hot"
+        case .critical: "Critical"
+        }
+    }
+}
+
+/// What macOS is keeping the charge at or below, in percent. nil: no such limit, or not known.
+struct ChargeLimits: Equatable {
+    /// Set by the user: System Settings > Battery > Charging > Charge Limit.
+    var manual: Int?
+    /// Optimized Battery Charging waiting at a lower level until the Mac is likely to be unplugged.
+    var optimizedHold: Int?
+
+    /// The SF Symbol for "the charge is limited", in the menu bar and on the card.
+    static let symbol = "checkmark.shield.fill"
+
+    /// The one that counts right now: the lowest.
+    var current: Int? { [manual, optimizedHold].compactMap { $0 }.min() }
+    /// Optimized Charging, not the user's own limit, is what's stopping the charge.
+    var isOptimizedHold: Bool { optimizedHold != nil && optimizedHold == current && optimizedHold != manual }
 }
 
 struct LiveReading: Equatable {
@@ -99,6 +170,7 @@ struct PowerSample: Equatable {
     let date: Date
     let incomingW: Double?
     let systemLoadW: Double?
+    var gpuW: Double? = nil
 }
 
 enum PowerState: Equatable {
@@ -120,12 +192,48 @@ extension PowerSnapshot {
         guard let external = externalConnected else { return .unknown }
         guard external else { return .onBattery }
         if let w = batteryW {
-            if w > Self.idleWatts { return .charging }
-            if w < -Self.idleWatts { return .drainingOnAdapter }
+            let idle = isAtLimit ? Self.idleWattsAtLimit : Self.idleWatts
+            if w > idle { return .charging }
+            if w < -idle { return .drainingOnAdapter }
         }
-        if isCharging == true && chargeInhibited != true && fullyCharged != true { return .charging }
-        if fullyCharged == true || (chargePercent ?? 0) >= 100 { return .full }
+        if isCharging == true && chargeInhibited != true && fullyCharged != true && !isAtLimit { return .charging }
+        if (chargePercent ?? 0) >= 100 { return .full }
+        // macOS also reports "charged" once it reaches a charge limit. 80% isn't full.
+        if fullyCharged == true, limits.current == nil, (chargePercent ?? 100) >= Self.nearlyFull { return .full }
         return .holding
+    }
+
+    /// Holding at a limit, macOS tops the battery up or lets it slip by a watt or so (0.7 W seen here).
+    private static let idleWattsAtLimit = 2.0
+
+    /// On the limit, give or take a point.
+    private var isAtLimit: Bool {
+        guard let limit = limits.current, let percent = chargePercent else { return false }
+        return abs(percent - Double(limit)) <= 1
+    }
+
+    /// Without a limit, macOS calls a battery charged a little short of 100%.
+    private static let nearlyFull = 95.0
+
+    /// Plugged in above the limit: macOS runs the Mac from the battery until the charge is down to it.
+    /// (Seen here: 95% to 80% in 17 minutes on the adapter when Optimized Charging took hold.)
+    var isDrainingToLimit: Bool {
+        guard state == .drainingOnAdapter, let limit = limits.current, let percent = chargePercent else { return false }
+        return percent > Double(limit)
+    }
+
+    /// Holding because of the limit. Apple stops "within a few percentage points" of it, so further
+    /// below than that something else (heat, a weak charger) is holding the charge.
+    var isHoldingAtLimit: Bool {
+        guard state == .holding, let limit = limits.current, let percent = chargePercent else { return false }
+        return percent >= Double(limit) - 5
+    }
+
+    /// Plugged in and charged past the user's own limit without draining back to it.
+    var isPastManualLimit: Bool {
+        guard state == .charging || state == .full || state == .holding,
+              let limit = limits.manual, let percent = chargePercent else { return false }
+        return percent > Double(limit) + 1
     }
 
     var healthPercent: Double? {
@@ -136,4 +244,8 @@ extension PowerSnapshot {
     var temperatureF: Double? { temperatureC.map { $0 * 9 / 5 + 32 } }
 
     var accessoryW: Double { accessoryOutputs.reduce(0) { $0 + $1.watts } }
+
+    /// A desktop Mac: a reading has arrived and it found no battery. Before the first reading
+    /// this is false, so a laptop never flashes the desktop card.
+    var isDesktop: Bool { date != .distantPast && !hasBattery }
 }
